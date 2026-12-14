@@ -163,14 +163,14 @@ const ui = lang === 'es'
 
       <!-- Direct navigation rail across all 11 calculators -->
       <nav aria-label={ui.allModes} class="mx-auto max-w-5xl px-4 pb-3">
-        <div class="no-scrollbar flex gap-1.5 overflow-x-auto py-0.5">
+        <div class="no-scrollbar flex md:flex-wrap gap-1.5 overflow-x-auto py-0.5">
           {CALCULATORS.map((item) => {
             const active = item.id === calc.id;
             return (
               <a
                 href={calcHref(item, lang)}
                 aria-current={active ? 'page' : undefined}
-                class="shrink-0 rounded-full px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors"
+                class="shrink-0 rounded-full px-3 py-1.5 font-mono text-xs font-semibold transition-colors"
                 style={
                   active
                     ? 'background: var(--accent); color: var(--accent-ink);'
