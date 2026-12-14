@@ -420,7 +420,7 @@ fun SettingsSheet(
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Medium,
                     fontSize = 13.sp,
-                    color = colors.link,
+                    color = colors.accentText,
                     textDecoration = TextDecoration.Underline,
                     modifier = Modifier.clickable { onOpenUrl("https://calc.rossmel.com") }
                 )
@@ -435,7 +435,7 @@ fun SettingsSheet(
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Medium,
                     fontSize = 13.sp,
-                    color = colors.link,
+                    color = colors.accentText,
                     textDecoration = TextDecoration.Underline,
                     modifier = Modifier.clickable { onOpenUrl("https://rossmel.com") }
                 )
