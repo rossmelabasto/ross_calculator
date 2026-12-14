@@ -179,10 +179,20 @@ object MathEngine {
                 c.isLetter() -> {
                     val start = i
                     i++
-                    while (i < input.length && (input[i].isLetterOrDigit() || input[i] == '_')) {
+                    while (i < input.length && input[i].isLetter()) {
                         i++
                     }
-                    val word = input.substring(start, i).lowercase()
+                    var word = input.substring(start, i).lowercase()
+                    // Allow log10(...) and log2(...) without swallowing digits after operators like "10mod3"
+                    if (word == "log") {
+                        if (input.startsWith("10", i)) {
+                            word = "log10"
+                            i += 2
+                        } else if (i < input.length && input[i] == '2' && input.getOrNull(i + 1) == '(') {
+                            word = "log2"
+                            i += 1
+                        }
+                    }
                     if (word == "mod") {
                         tokens.add(Token.Op("mod"))
                     } else {

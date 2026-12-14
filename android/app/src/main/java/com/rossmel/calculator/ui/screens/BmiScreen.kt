@@ -19,6 +19,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rossmel.calculator.data.BmiProfile
 import com.rossmel.calculator.i18n.LocalStrings
 import com.rossmel.calculator.ui.theme.InterFamily
 import com.rossmel.calculator.ui.theme.JetBrainsMonoFamily
@@ -39,6 +41,8 @@ import java.util.Locale
 
 @Composable
 fun BmiScreen(
+    profile: BmiProfile,
+    onProfileChange: (BmiProfile) -> Unit,
     hapticsEnabled: Boolean,
     onResultChanged: (copyValue: String, shareText: String) -> Unit,
     modifier: Modifier = Modifier
@@ -47,12 +51,31 @@ fun BmiScreen(
     val strings = LocalStrings.current
 
     var subTab by rememberSaveable { mutableIntStateOf(0) } // 0 = BMI, 1 = BMR/Calories
-    var isMetric by rememberSaveable { mutableStateOf(true) }
-    var heightText by rememberSaveable { mutableStateOf("175") }
-    var weightText by rememberSaveable { mutableStateOf("70") }
-    var ageText by rememberSaveable { mutableStateOf("23") }
-    var isMale by rememberSaveable { mutableStateOf(true) }
+    var isMetric by rememberSaveable { mutableStateOf(profile.isMetric) }
+    var heightText by rememberSaveable { mutableStateOf(profile.height) }
+    var weightText by rememberSaveable { mutableStateOf(profile.weight) }
+    var ageText by rememberSaveable { mutableStateOf(profile.age) }
+    var isMale by rememberSaveable { mutableStateOf(profile.isMale) }
     var activeField by rememberSaveable { mutableIntStateOf(0) } // 0=height, 1=weight, 2=age
+
+    // Sync from DataStore when persisted profile loads on startup
+    LaunchedEffect(profile) {
+        if (heightText != profile.height) heightText = profile.height
+        if (weightText != profile.weight) weightText = profile.weight
+        if (ageText != profile.age) ageText = profile.age
+        if (isMale != profile.isMale) isMale = profile.isMale
+        if (isMetric != profile.isMetric) isMetric = profile.isMetric
+    }
+
+    fun persist(
+        h: String = heightText,
+        w: String = weightText,
+        a: String = ageText,
+        male: Boolean = isMale,
+        metric: Boolean = isMetric
+    ) {
+        onProfileChange(BmiProfile(height = h, weight = w, age = a, isMale = male, isMetric = metric))
+    }
 
     val hVal = heightText.toDoubleOrNull() ?: 0.0
     val wVal = weightText.toDoubleOrNull() ?: 0.0
@@ -100,9 +123,9 @@ fun BmiScreen(
             else -> if (current == "0") key else (current + key).take(6)
         }
         when (activeField) {
-            0 -> heightText = next
-            1 -> weightText = next
-            else -> ageText = next
+            0 -> { heightText = next; persist(h = next) }
+            1 -> { weightText = next; persist(w = next) }
+            else -> { ageText = next; persist(a = next) }
         }
     }
 
@@ -149,8 +172,8 @@ fun BmiScreen(
                         Box(modifier = Modifier.weight(1f)) {
                             BmiInputRow(strings.age, ageText, "yr", activeField == 2) { activeField = 2 }
                         }
-                        SubTabChip(strings.male, isMale) { isMale = true }
-                        SubTabChip(strings.female, !isMale) { isMale = false }
+                        SubTabChip(strings.male, isMale) { isMale = true; persist(male = true) }
+                        SubTabChip(strings.female, !isMale) { isMale = false; persist(male = false) }
                     }
                 }
             }
@@ -271,7 +294,11 @@ fun BmiScreen(
                 val maxField = if (subTab == 1) 2 else 1
                 activeField = if (activeField < maxField) activeField + 1 else 0
             },
-            onBottomLeftClick = { isMetric = !isMetric }
+            onBottomLeftClick = {
+                val nextMetric = !isMetric
+                isMetric = nextMetric
+                persist(metric = nextMetric)
+            }
         )
     }
 }

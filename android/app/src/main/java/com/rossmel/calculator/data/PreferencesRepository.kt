@@ -27,6 +27,14 @@ data class CachedCurrencyData(
     val fetchedAtMillis: Long
 )
 
+data class BmiProfile(
+    val height: String = "175",
+    val weight: String = "70",
+    val age: String = "23",
+    val isMale: Boolean = true,
+    val isMetric: Boolean = true
+)
+
 class PreferencesRepository(private val context: Context) {
 
     private object Keys {
@@ -40,6 +48,12 @@ class PreferencesRepository(private val context: Context) {
         val CURRENCY_RATES_JSON = stringPreferencesKey("currency_rates_json")
         val CURRENCY_UPDATED_LABEL = stringPreferencesKey("currency_updated_label")
         val CURRENCY_FETCHED_AT = longPreferencesKey("currency_fetched_at")
+        val BMI_HEIGHT = stringPreferencesKey("bmi_height")
+        val BMI_WEIGHT = stringPreferencesKey("bmi_weight")
+        val BMI_AGE = stringPreferencesKey("bmi_age")
+        val BMI_IS_MALE = booleanPreferencesKey("bmi_is_male")
+        val BMI_IS_METRIC = booleanPreferencesKey("bmi_is_metric")
+        val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -55,6 +69,34 @@ class PreferencesRepository(private val context: Context) {
 
     val historyFlow: Flow<List<HistoryItem>> = context.dataStore.data.map { prefs ->
         parseHistory(prefs[Keys.HISTORY_JSON])
+    }
+
+    val bmiProfileFlow: Flow<BmiProfile> = context.dataStore.data.map { prefs ->
+        BmiProfile(
+            height = prefs[Keys.BMI_HEIGHT] ?: "175",
+            weight = prefs[Keys.BMI_WEIGHT] ?: "70",
+            age = prefs[Keys.BMI_AGE] ?: "23",
+            isMale = prefs[Keys.BMI_IS_MALE] ?: true,
+            isMetric = prefs[Keys.BMI_IS_METRIC] ?: true
+        )
+    }
+
+    suspend fun saveBmiProfile(profile: BmiProfile) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.BMI_HEIGHT] = profile.height
+            prefs[Keys.BMI_WEIGHT] = profile.weight
+            prefs[Keys.BMI_AGE] = profile.age
+            prefs[Keys.BMI_IS_MALE] = profile.isMale
+            prefs[Keys.BMI_IS_METRIC] = profile.isMetric
+        }
+    }
+
+    suspend fun getLastUpdateCheck(): Long {
+        return context.dataStore.data.first()[Keys.LAST_UPDATE_CHECK] ?: 0L
+    }
+
+    suspend fun setLastUpdateCheck(millis: Long) {
+        context.dataStore.edit { it[Keys.LAST_UPDATE_CHECK] = millis }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {

@@ -104,7 +104,7 @@ object UnitEngine {
         ),
         UnitCategory(
             id = "data", nameEn = "Data", nameEs = "Datos",
-            defaultFromId = "gb", defaultToId = "mb",
+            defaultFromId = "GB", defaultToId = "MB",
             units = listOf(
                 UnitDef("bit", "b", "Bits", "Bits", 0.125),
                 UnitDef("byte", "B", "Bytes", "Bytes", 1.0),

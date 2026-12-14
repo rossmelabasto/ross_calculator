@@ -24,14 +24,15 @@ import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalTextInputService
+import kotlinx.coroutines.awaitCancellation
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -121,6 +122,7 @@ fun BasicScreen(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun CalculatorDisplay(
     state: CalcUiState,
@@ -198,7 +200,10 @@ internal fun CalculatorDisplay(
                     textAlign = TextAlign.End
                 )
             } else {
-                CompositionLocalProvider(LocalTextInputService provides null) {
+                // Block the system soft keyboard while keeping full cursor/selection touch editing
+                InterceptPlatformTextInput(
+                    interceptor = { _, _ -> awaitCancellation() }
+                ) {
                     BasicTextField(
                         value = state.input,
                         onValueChange = onCursorChanged,

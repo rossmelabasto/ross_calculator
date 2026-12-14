@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +42,7 @@ import com.rossmel.calculator.ui.theme.ChakraPetchFamily
 import com.rossmel.calculator.ui.theme.InterFamily
 import com.rossmel.calculator.ui.theme.JetBrainsMonoFamily
 import com.rossmel.calculator.ui.theme.LocalRossColors
+import com.rossmel.calculator.ui.viewmodel.UpdateUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -190,9 +193,15 @@ private fun PinPill(
 @Composable
 fun SettingsSheet(
     settings: AppSettings,
+    versionName: String,
+    versionCode: Int,
+    updateState: UpdateUiState,
     onThemeChange: (ThemeMode) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
+    onCheckUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onOpenUrl: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = LocalRossColors.current
@@ -208,6 +217,7 @@ fun SettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
             Text(
@@ -294,13 +304,142 @@ fun SettingsSheet(
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider(color = colors.line)
+            Spacer(Modifier.height(14.dp))
+
+            // In-app Updater section
             Text(
-                text = strings.versionLabel,
-                fontFamily = JetBrainsMonoFamily,
-                fontSize = 11.sp,
-                color = colors.muted
+                text = strings.updatesTitle,
+                fontFamily = InterFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                color = colors.fg
             )
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(13.dp),
+                color = colors.bg2,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "${strings.versionLabel} v$versionName (#$versionCode)",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 12.sp,
+                        color = colors.muted
+                    )
+
+                    if (updateState.available != null) {
+                        Text(
+                            text = "${strings.updateAvailablePrefix} v${updateState.available.versionName}",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = colors.accentText
+                        )
+                        if (updateState.available.notes.isNotBlank()) {
+                            Text(
+                                text = updateState.available.notes,
+                                fontFamily = InterFamily,
+                                fontSize = 12.sp,
+                                color = colors.fg
+                            )
+                        }
+                    } else if (updateState.upToDate) {
+                        Text(
+                            text = strings.upToDate,
+                            fontFamily = InterFamily,
+                            fontSize = 13.sp,
+                            color = colors.success
+                        )
+                    }
+
+                    if (updateState.needsInstallPermission) {
+                        Text(
+                            text = strings.allowInstallPermission,
+                            fontFamily = InterFamily,
+                            fontSize = 12.sp,
+                            color = colors.warning
+                        )
+                    }
+
+                    if (updateState.errorMessage != null) {
+                        Text(
+                            text = "${strings.updateCheckFailed}: ${updateState.errorMessage}",
+                            fontFamily = InterFamily,
+                            fontSize = 12.sp,
+                            color = colors.danger
+                        )
+                    }
+
+                    val pct = updateState.downloadingPercent
+                    if (pct != null) {
+                        Text(
+                            text = "${strings.downloadingPrefix}... $pct%",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 12.sp,
+                            color = colors.accentText
+                        )
+                        LinearProgressIndicator(
+                            progress = { pct / 100f },
+                            color = colors.accent,
+                            trackColor = colors.bg3,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else if (updateState.available != null) {
+                        OptionPill(
+                            label = strings.downloadAndInstall,
+                            selected = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onDownloadUpdate
+                        )
+                    } else {
+                        OptionPill(
+                            label = if (updateState.checking) strings.checkingUpdates else strings.checkUpdates,
+                            selected = false,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { if (!updateState.checking) onCheckUpdates() }
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            // Clickable underlined links: calc.rossmel.com & rossmel.com
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "calc.rossmel.com",
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    color = colors.link,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.clickable { onOpenUrl("https://calc.rossmel.com") }
+                )
+                Text(
+                    text = "·",
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 13.sp,
+                    color = colors.muted
+                )
+                Text(
+                    text = "rossmel.com",
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    color = colors.link,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.clickable { onOpenUrl("https://rossmel.com") }
+                )
+            }
             Spacer(Modifier.height(24.dp))
         }
     }
