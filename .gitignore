@@ -1,0 +1,25 @@
+# Gradle / Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/.kotlin/
+android/keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# Web
+web/node_modules/
+web/dist/
+web/.astro/
+web/.wrangler/
+web/.dev.vars
+
+# General
+.DS_Store
+*.log
+.env
+.env.*
