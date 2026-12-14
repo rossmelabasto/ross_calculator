@@ -1,0 +1,137 @@
+---
+import type { Lang } from '../data/calculators';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const today = new Date().toISOString().slice(0, 10);
+const t = lang === 'es'
+  ? {
+      diff: 'Diferencia', addSub: 'Sumar / Restar', age: 'Edad',
+      start: 'Fecha inicial', end: 'Fecha final', birth: 'Fecha de nacimiento',
+      add: 'Sumar', sub: 'Restar', years: 'Años', months: 'Meses', weeks: 'Semanas', days: 'Días',
+      totalDays: 'Total días', totalWeeks: 'Total semanas', hours: 'Horas', nextBday: 'Próximo cumpleaños en',
+    }
+  : {
+      diff: 'Difference', addSub: 'Add / Sub', age: 'Age',
+      start: 'Start date', end: 'End date', birth: 'Birth date',
+      add: 'Add', sub: 'Subtract', years: 'Years', months: 'Months', weeks: 'Weeks', days: 'Days',
+      totalDays: 'Total days', totalWeeks: 'Total weeks', hours: 'Hours', nextBday: 'Next birthday in',
+    };
+---
+
+<div class="surface p-5 space-y-5" data-date-root data-labels={JSON.stringify(t)}>
+  <div class="flex flex-wrap gap-2">
+    <button type="button" data-dtab="diff" class="btn btn-accent text-xs font-mono">{t.diff}</button>
+    <button type="button" data-dtab="add" class="btn text-xs font-mono">{t.addSub}</button>
+    <button type="button" data-dtab="age" class="btn text-xs font-mono">{t.age}</button>
+  </div>
+
+  <!-- Difference -->
+  <div data-dpanel="diff" class="grid gap-5 md:grid-cols-2">
+    <div class="space-y-3">
+      <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.start}</span><input type="date" data-d1 value={today} class="brand-input" /></label>
+      <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.end}</span><input type="date" data-d2 value="2027-03-14" class="brand-input" /></label>
+    </div>
+    <div class="rounded-[13px] p-5 flex flex-col justify-center space-y-2" style="background: var(--bg); border: 1px solid var(--line);">
+      <div data-diff-hero class="font-mono text-2xl font-bold" style="color: var(--accent-text);">—</div>
+      <div class="flex justify-between text-sm pt-2"><span style="color:var(--muted)">{t.totalDays}</span><span data-diff-days class="font-mono font-semibold">—</span></div>
+      <div class="flex justify-between text-sm"><span style="color:var(--muted)">{t.totalWeeks}</span><span data-diff-weeks class="font-mono font-semibold">—</span></div>
+      <div class="flex justify-between text-sm"><span style="color:var(--muted)">{t.hours}</span><span data-diff-hours class="font-mono font-semibold">—</span></div>
+    </div>
+  </div>
+
+  <!-- Add / Subtract -->
+  <div data-dpanel="add" hidden class="grid gap-5 md:grid-cols-2">
+    <div class="space-y-3">
+      <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.start}</span><input type="date" data-abase value={today} class="brand-input" /></label>
+      <div class="flex gap-2">
+        <button type="button" data-op-sign="+" class="btn btn-accent flex-1 text-xs font-mono">+ {t.add}</button>
+        <button type="button" data-op-sign="-" class="btn flex-1 text-xs font-mono">− {t.sub}</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.years}</span><input type="number" data-ay value="0" class="brand-input" /></label>
+        <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.months}</span><input type="number" data-am value="0" class="brand-input" /></label>
+        <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.weeks}</span><input type="number" data-aw value="0" class="brand-input" /></label>
+        <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.days}</span><input type="number" data-ad value="30" class="brand-input" /></label>
+      </div>
+    </div>
+    <div class="rounded-[13px] p-5 flex flex-col justify-center space-y-2" style="background: var(--bg); border: 1px solid var(--line);">
+      <div data-add-res class="font-mono text-3xl font-bold" style="color: var(--accent-text);">—</div>
+    </div>
+  </div>
+
+  <!-- Age -->
+  <div data-dpanel="age" hidden class="grid gap-5 md:grid-cols-2">
+    <div class="space-y-3">
+      <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.birth}</span><input type="date" data-birth value="2003-01-01" class="brand-input" /></label>
+    </div>
+    <div class="rounded-[13px] p-5 flex flex-col justify-center space-y-2" style="background: var(--bg); border: 1px solid var(--line);">
+      <div data-age-hero class="font-mono text-3xl font-bold" style="color: var(--accent-text);">—</div>
+      <div data-age-sub class="font-mono text-sm">—</div>
+      <div class="flex justify-between text-sm pt-2"><span style="color:var(--muted)">{t.totalDays}</span><span data-age-days class="font-mono font-semibold">—</span></div>
+      <div class="flex justify-between text-sm"><span style="color:var(--muted)">{t.nextBday}</span><span data-age-next class="font-mono font-semibold">—</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { dateDiff, addDateInterval } from '../lib/engines';
+
+  document.querySelectorAll<HTMLElement>('[data-date-root]').forEach((root) => {
+    const labels = JSON.parse(root.dataset.labels || '{}');
+    let isAdd = true;
+
+    const val = (sel: string) => root.querySelector<HTMLInputElement>(sel)?.value || '';
+    const num = (sel: string) => Number(root.querySelector<HTMLInputElement>(sel)?.value) || 0;
+    const set = (sel: string, txt: string) => { const el = root.querySelector<HTMLElement>(sel); if (el) el.textContent = txt; };
+
+    const update = () => {
+      const diff = dateDiff(val('[data-d1]'), val('[data-d2]'));
+      if (diff) {
+        set('[data-diff-hero]', `${diff.years} ${labels.years}, ${diff.months} ${labels.months}, ${diff.days} ${labels.days}`);
+        set('[data-diff-days]', String(diff.totalDays));
+        set('[data-diff-weeks]', `${diff.totalWeeks} (+${diff.remDays}d)`);
+        set('[data-diff-hours]', diff.totalHours.toLocaleString('en-US'));
+      }
+
+      const added = addDateInterval(val('[data-abase]'), isAdd, num('[data-ay]'), num('[data-am]'), num('[data-aw]'), num('[data-ad]'));
+      set('[data-add-res]', added || '—');
+
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const bStr = val('[data-birth]');
+      const age = dateDiff(bStr, todayIso);
+      if (age && bStr) {
+        set('[data-age-hero]', `${age.years} ${labels.years}`);
+        set('[data-age-sub]', `${age.months} ${labels.months}, ${age.days} ${labels.days}`);
+        set('[data-age-days]', age.totalDays.toLocaleString('en-US'));
+        const now = new Date(`${todayIso}T00:00:00Z`);
+        const [, bm, bd] = bStr.split('-').map(Number);
+        let next = new Date(Date.UTC(now.getUTCFullYear(), bm - 1, bd));
+        if (next <= now) next = new Date(Date.UTC(now.getUTCFullYear() + 1, bm - 1, bd));
+        const toNext = Math.round((next.getTime() - now.getTime()) / 86400000);
+        set('[data-age-next]', `${toNext} ${labels.days}`);
+      }
+    };
+
+    root.querySelectorAll<HTMLButtonElement>('[data-dtab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const tgt = b.dataset.dtab!;
+        root.querySelectorAll<HTMLButtonElement>('[data-dtab]').forEach((x) => x.classList.toggle('btn-accent', x === b));
+        root.querySelectorAll<HTMLElement>('[data-dpanel]').forEach((p) => { p.hidden = p.dataset.dpanel !== tgt; });
+      });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-op-sign]').forEach((b) => {
+      b.addEventListener('click', () => {
+        isAdd = b.dataset.opSign === '+';
+        root.querySelectorAll<HTMLButtonElement>('[data-op-sign]').forEach((x) => x.classList.toggle('btn-accent', x === b));
+        update();
+      });
+    });
+
+    root.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', update));
+    update();
+  });
+</script>

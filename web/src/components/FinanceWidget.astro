@@ -1,0 +1,122 @@
+---
+import type { Lang } from '../data/calculators';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = lang === 'es'
+  ? {
+      comp: 'Interés Compuesto', loan: 'Préstamo / Cuotas', disc: 'Descuento / IVA',
+      principal: 'Capital inicial', monthly: 'Aporte mensual', rate: 'Tasa anual (%)', years: 'Plazo (años)',
+      finalAmt: 'Monto final', deposited: 'Total aportado', interest: 'Interés',
+      loanAmt: 'Monto del préstamo', months: 'Plazo (meses)', monthlyPay: 'Cuota mensual', totalPay: 'Total a pagar',
+      origPrice: 'Precio original', discPct: 'Descuento (%)', taxPct: 'IVA / Propina (%)', finalPrice: 'Precio final', save: 'Ahorras', tax: 'Impuesto / Propina',
+    }
+  : {
+      comp: 'Compound Interest', loan: 'Loan / Payments', disc: 'Discount / Tax',
+      principal: 'Principal', monthly: 'Monthly contribution', rate: 'Annual rate (%)', years: 'Years',
+      finalAmt: 'Final amount', deposited: 'Total contributed', interest: 'Interest',
+      loanAmt: 'Loan amount', months: 'Term (months)', monthlyPay: 'Monthly payment', totalPay: 'Total payment',
+      origPrice: 'Original price', discPct: 'Discount (%)', taxPct: 'Tax / Tip (%)', finalPrice: 'Final price', save: 'You save', tax: 'Tax / Tip',
+    };
+---
+
+<div class="surface p-5 space-y-5" data-fin-root>
+  <div class="flex flex-wrap gap-2">
+    <button type="button" data-ftab="comp" class="btn btn-accent text-xs font-mono">{t.comp}</button>
+    <button type="button" data-ftab="loan" class="btn text-xs font-mono">{t.loan}</button>
+    <button type="button" data-ftab="disc" class="btn text-xs font-mono">{t.disc}</button>
+  </div>
+
+  <!-- Compound -->
+  <div data-fpanel="comp" class="grid gap-5 md:grid-cols-2">
+    <div class="space-y-3">
+      <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.principal}</span><input type="number" step="any" data-c-p value="1000" class="brand-input" /></label>
+      <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.monthly}</span><input type="number" step="any" data-c-m value="100" class="brand-input" /></label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.rate}</span><input type="number" step="any" data-c-r value="8" class="brand-input" /></label>
+        <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.years}</span><input type="number" step="any" data-c-y value="5" class="brand-input" /></label>
+      </div>
+    </div>
+    <div class="rounded-[13px] p-5 flex flex-col justify-center space-y-2" style="background: var(--bg); border: 1px solid var(--line);">
+      <div class="font-mono text-xs uppercase" style="color:var(--muted)">{t.finalAmt}</div>
+      <div data-c-final class="font-mono text-3xl sm:text-4xl font-bold" style="color: var(--accent-text);">—</div>
+      <div class="flex justify-between text-sm pt-2"><span style="color:var(--muted)">{t.deposited}</span><span data-c-dep class="font-mono font-semibold">—</span></div>
+      <div class="flex justify-between text-sm"><span style="color:var(--muted)">{t.interest}</span><span data-c-int class="font-mono font-semibold" style="color:var(--success)">—</span></div>
+    </div>
+  </div>
+
+  <!-- Loan -->
+  <div data-fpanel="loan" hidden class="grid gap-5 md:grid-cols-2">
+    <div class="space-y-3">
+      <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.loanAmt}</span><input type="number" step="any" data-l-p value="10000" class="brand-input" /></label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.rate}</span><input type="number" step="any" data-l-r value="12" class="brand-input" /></label>
+        <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.months}</span><input type="number" data-l-m value="36" class="brand-input" /></label>
+      </div>
+    </div>
+    <div class="rounded-[13px] p-5 flex flex-col justify-center space-y-2" style="background: var(--bg); border: 1px solid var(--line);">
+      <div class="font-mono text-xs uppercase" style="color:var(--muted)">{t.monthlyPay}</div>
+      <div data-l-pay class="font-mono text-3xl sm:text-4xl font-bold" style="color: var(--accent-text);">—</div>
+      <div class="flex justify-between text-sm pt-2"><span style="color:var(--muted)">{t.totalPay}</span><span data-l-tot class="font-mono font-semibold">—</span></div>
+      <div class="flex justify-between text-sm"><span style="color:var(--muted)">{t.interest}</span><span data-l-int class="font-mono font-semibold">—</span></div>
+    </div>
+  </div>
+
+  <!-- Discount -->
+  <div data-fpanel="disc" hidden class="grid gap-5 md:grid-cols-2">
+    <div class="space-y-3">
+      <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.origPrice}</span><input type="number" step="any" data-d-p value="250" class="brand-input" /></label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.discPct}</span><input type="number" step="any" data-d-d value="15" class="brand-input" /></label>
+        <label class="block space-y-1"><span class="text-xs font-mono" style="color:var(--muted)">{t.taxPct}</span><input type="number" step="any" data-d-t value="13" class="brand-input" /></label>
+      </div>
+    </div>
+    <div class="rounded-[13px] p-5 flex flex-col justify-center space-y-2" style="background: var(--bg); border: 1px solid var(--line);">
+      <div class="font-mono text-xs uppercase" style="color:var(--muted)">{t.finalPrice}</div>
+      <div data-d-final class="font-mono text-3xl sm:text-4xl font-bold" style="color: var(--accent-text);">—</div>
+      <div class="flex justify-between text-sm pt-2"><span style="color:var(--muted)">{t.save}</span><span data-d-save class="font-mono font-semibold">—</span></div>
+      <div class="flex justify-between text-sm"><span style="color:var(--muted)">{t.tax}</span><span data-d-tax class="font-mono font-semibold">—</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { compoundInterest, loanPayment, discountCalc } from '../lib/engines';
+
+  const fmt = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  document.querySelectorAll<HTMLElement>('[data-fin-root]').forEach((root) => {
+    const num = (sel: string) => Number(root.querySelector<HTMLInputElement>(sel)?.value) || 0;
+    const set = (sel: string, txt: string) => { const el = root.querySelector<HTMLElement>(sel); if (el) el.textContent = txt; };
+
+    const updateAll = () => {
+      const c = compoundInterest(num('[data-c-p]'), num('[data-c-m]'), num('[data-c-r]'), num('[data-c-y]'));
+      set('[data-c-final]', fmt(c.finalAmount));
+      set('[data-c-dep]', fmt(c.totalDeposited));
+      set('[data-c-int]', `+${fmt(c.totalInterest)}`);
+
+      const l = loanPayment(num('[data-l-p]'), num('[data-l-r]'), num('[data-l-m]'));
+      set('[data-l-pay]', fmt(l.monthlyPayment));
+      set('[data-l-tot]', fmt(l.totalPayment));
+      set('[data-l-int]', fmt(l.totalInterest));
+
+      const d = discountCalc(num('[data-d-p]'), num('[data-d-d]'), num('[data-d-t]'));
+      set('[data-d-final]', fmt(d.finalPrice));
+      set('[data-d-save]', `−${fmt(d.savings)}`);
+      set('[data-d-tax]', `+${fmt(d.tax)}`);
+    };
+
+    root.querySelectorAll<HTMLButtonElement>('[data-ftab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.ftab!;
+        root.querySelectorAll<HTMLButtonElement>('[data-ftab]').forEach((b) => b.classList.toggle('btn-accent', b === btn));
+        root.querySelectorAll<HTMLElement>('[data-fpanel]').forEach((p) => { p.hidden = p.dataset.fpanel !== target; });
+      });
+    });
+
+    root.querySelectorAll('input').forEach((inp) => inp.addEventListener('input', updateAll));
+    updateAll();
+  });
+</script>

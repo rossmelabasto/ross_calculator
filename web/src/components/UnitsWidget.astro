@@ -1,0 +1,118 @@
+---
+import { UNIT_CATEGORIES } from '../lib/unitEngine';
+import type { Lang } from '../data/calculators';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const isEs = lang === 'es';
+---
+
+<div class="surface p-5 space-y-5" data-units-root data-lang={lang}>
+  <!-- Category pills -->
+  <div class="no-scrollbar flex gap-2 overflow-x-auto pb-1" data-cat-rail>
+    {UNIT_CATEGORIES.map((cat, idx) => (
+      <button
+        type="button"
+        data-cat-id={cat.id}
+        class="shrink-0 rounded-full px-3.5 py-1.5 font-mono text-xs font-semibold cursor-pointer"
+        style={idx === 0 ? 'background: var(--accent); color: var(--accent-ink);' : 'background: var(--bg-3); color: var(--muted);'}
+      >
+        {isEs ? cat.nameEs : cat.nameEn}
+      </button>
+    ))}
+  </div>
+
+  <!-- Bidirectional converter -->
+  <div class="grid gap-4 sm:grid-cols-[1fr_auto_1fr] items-end">
+    <div class="space-y-2">
+      <select data-from-unit class="brand-input text-sm"></select>
+      <input type="number" step="any" data-from-val value="1" class="brand-input text-2xl font-bold" />
+    </div>
+
+    <button type="button" data-swap class="btn h-12 w-12 rounded-full self-center mx-auto font-mono text-lg" aria-label="Swap">
+      ⇄
+    </button>
+
+    <div class="space-y-2">
+      <select data-to-unit class="brand-input text-sm"></select>
+      <input type="number" step="any" data-to-val value="30.48" class="brand-input text-2xl font-bold" />
+    </div>
+  </div>
+
+  <p data-formula-hint class="font-mono text-xs" style="color: var(--accent-text);"></p>
+</div>
+
+<script>
+  import { UNIT_CATEGORIES, convertUnit } from '../lib/unitEngine';
+  import { formatNumber } from '../lib/mathEngine';
+
+  document.querySelectorAll<HTMLElement>('[data-units-root]').forEach((root) => {
+    const isEs = root.dataset.lang === 'es';
+    const fromSel = root.querySelector<HTMLSelectElement>('[data-from-unit]')!;
+    const toSel = root.querySelector<HTMLSelectElement>('[data-to-unit]')!;
+    const fromInp = root.querySelector<HTMLInputElement>('[data-from-val]')!;
+    const toInp = root.querySelector<HTMLInputElement>('[data-to-val]')!;
+    const swapBtn = root.querySelector<HTMLButtonElement>('[data-swap]')!;
+    const hint = root.querySelector<HTMLElement>('[data-formula-hint]')!;
+    const catBtns = root.querySelectorAll<HTMLButtonElement>('[data-cat-id]');
+
+    let currentCat = UNIT_CATEGORIES[0];
+
+    const populateSelects = () => {
+      const opts = currentCat.units
+        .map((u) => `<option value="${u.id}">${isEs ? u.nameEs : u.nameEn} (${u.symbol})</option>`)
+        .join('');
+      fromSel.innerHTML = opts;
+      toSel.innerHTML = opts;
+      fromSel.value = currentCat.defaultFrom;
+      toSel.value = currentCat.defaultTo;
+      recompute(true);
+    };
+
+    const recompute = (fromSource: boolean) => {
+      const v = Number(fromSource ? fromInp.value : toInp.value);
+      if (Number.isNaN(v)) return;
+      if (fromSource) {
+        const res = convertUnit(v, currentCat.id, fromSel.value, toSel.value);
+        toInp.value = formatNumber(res);
+      } else {
+        const res = convertUnit(v, currentCat.id, toSel.value, fromSel.value);
+        fromInp.value = formatNumber(res);
+      }
+      const one = convertUnit(1, currentCat.id, fromSel.value, toSel.value);
+      const u1 = currentCat.units.find((u) => u.id === fromSel.value)?.symbol ?? '';
+      const u2 = currentCat.units.find((u) => u.id === toSel.value)?.symbol ?? '';
+      hint.textContent = `1 ${u1} = ${formatNumber(one)} ${u2}`;
+    };
+
+    catBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const found = UNIT_CATEGORIES.find((c) => c.id === btn.dataset.catId);
+        if (!found) return;
+        currentCat = found;
+        catBtns.forEach((b) => {
+          const active = b === btn;
+          b.style.background = active ? 'var(--accent)' : 'var(--bg-3)';
+          b.style.color = active ? 'var(--accent-ink)' : 'var(--muted)';
+        });
+        fromInp.value = '1';
+        populateSelects();
+      });
+    });
+
+    fromInp.addEventListener('input', () => recompute(true));
+    toInp.addEventListener('input', () => recompute(false));
+    fromSel.addEventListener('change', () => recompute(true));
+    toSel.addEventListener('change', () => recompute(true));
+    swapBtn.addEventListener('click', () => {
+      const tmp = fromSel.value;
+      fromSel.value = toSel.value;
+      toSel.value = tmp;
+      recompute(true);
+    });
+
+    populateSelects();
+  });
+</script>

@@ -1,0 +1,32 @@
+---
+import type { CalcMeta, Lang } from '../data/calculators';
+import BasicScientificWidget from './BasicScientificWidget.astro';
+import UnitsWidget from './UnitsWidget.astro';
+import CurrencyWidget from './CurrencyWidget.astro';
+import BmiWidget from './BmiWidget.astro';
+import ProgrammerWidget from './ProgrammerWidget.astro';
+import GraphingWidget from './GraphingWidget.astro';
+import MatrixEquationWidget from './MatrixEquationWidget.astro';
+import FinanceWidget from './FinanceWidget.astro';
+import DateWidget from './DateWidget.astro';
+import StatisticsWidget from './StatisticsWidget.astro';
+
+interface Props {
+  calc: CalcMeta;
+  lang: Lang;
+}
+
+const { calc, lang } = Astro.props;
+---
+
+{calc.id === 'basic' && <BasicScientificWidget mode="basic" lang={lang} />}
+{calc.id === 'scientific' && <BasicScientificWidget mode="scientific" lang={lang} />}
+{calc.id === 'units' && <UnitsWidget lang={lang} />}
+{calc.id === 'currency' && <CurrencyWidget lang={lang} />}
+{calc.id === 'bmi' && <BmiWidget lang={lang} />}
+{calc.id === 'programmer' && <ProgrammerWidget lang={lang} />}
+{calc.id === 'graphing' && <GraphingWidget lang={lang} />}
+{calc.id === 'matrix' && <MatrixEquationWidget lang={lang} />}
+{calc.id === 'finance' && <FinanceWidget lang={lang} />}
+{calc.id === 'date' && <DateWidget lang={lang} />}
+{calc.id === 'statistics' && <StatisticsWidget lang={lang} />}

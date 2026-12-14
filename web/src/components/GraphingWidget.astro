@@ -1,0 +1,282 @@
+---
+import type { Lang } from '../data/calculators';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = lang === 'es'
+  ? { hint: 'Rueda: zoom · Arrastrar: mover · Cursor: trazar (x, y)', reset: 'Centrar', png: 'Exportar PNG' }
+  : { hint: 'Scroll: zoom · Drag: pan · Hover: trace (x, y)', reset: 'Reset', png: 'Export PNG' };
+const presets = ['sin(x)', 'cos(x)', 'x^2 - 4', 'x^3 - 3x', '1/x', 'ln(x)', 'abs(x)'];
+---
+
+<div class="surface p-4 sm:p-5 space-y-4" data-graph-root data-hint={t.hint}>
+  <div class="relative rounded-[13px] overflow-hidden" style="background: var(--bg); border: 1px solid var(--line);">
+    <canvas data-graph-canvas class="block w-full h-[360px] sm:h-[420px] cursor-crosshair touch-none"></canvas>
+    <div data-trace-badge class="pointer-events-none absolute left-3 top-3 rounded-full px-3 py-1 font-mono text-xs" style="background: rgba(10,10,10,0.78); color: var(--fg);">
+      {t.hint}
+    </div>
+    <div class="absolute right-3 bottom-3 flex gap-1.5">
+      <button type="button" data-zoom="in" class="btn px-2.5 py-1 font-mono text-sm">+</button>
+      <button type="button" data-zoom="out" class="btn px-2.5 py-1 font-mono text-sm">−</button>
+      <button type="button" data-zoom="reset" class="btn px-3 py-1 font-mono text-xs">{t.reset}</button>
+      <button type="button" data-export-png class="btn btn-accent px-3 py-1 font-mono text-xs">{t.png}</button>
+    </div>
+  </div>
+
+  <!-- Quick presets -->
+  <div class="flex flex-wrap gap-1.5">
+    {presets.map((p) => (
+      <button type="button" data-preset={p} class="rounded-full px-3 py-1 font-mono text-xs cursor-pointer" style="background: var(--bg-3); color: var(--fg);">
+        {p}
+      </button>
+    ))}
+  </div>
+
+  <!-- 3 simultaneous functions -->
+  <div class="grid gap-3 sm:grid-cols-3">
+    <label class="flex items-center gap-2">
+      <span class="h-3 w-3 rounded-full shrink-0" style="background: var(--accent);"></span>
+      <input type="text" data-fn-input="0" value="sin(x)" placeholder="f1(x)" class="brand-input text-sm" />
+    </label>
+    <label class="flex items-center gap-2">
+      <span class="h-3 w-3 rounded-full shrink-0" style="background: var(--info);"></span>
+      <input type="text" data-fn-input="1" value="0.25*x^2 - 2" placeholder="f2(x)" class="brand-input text-sm" />
+    </label>
+    <label class="flex items-center gap-2">
+      <span class="h-3 w-3 rounded-full shrink-0" style="background: var(--pink);"></span>
+      <input type="text" data-fn-input="2" value="" placeholder="f3(x) (opcional)" class="brand-input text-sm" />
+    </label>
+  </div>
+</div>
+
+<script>
+  import { compileExpression, evalAst, type AstNode } from '../lib/mathEngine';
+
+  document.querySelectorAll<HTMLElement>('[data-graph-root]').forEach((root) => {
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-graph-canvas]')!;
+    const ctx = canvas.getContext('2d')!;
+    const badge = root.querySelector<HTMLElement>('[data-trace-badge]')!;
+    const inputs = [...root.querySelectorAll<HTMLInputElement>('[data-fn-input]')];
+    const hintText = root.dataset.hint || '';
+
+    let centerX = 0;
+    let centerY = 0;
+    let ppu = 54;
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let activeInputIdx = 0;
+    let tracePt: [number, number] | null = null;
+    let compiled: (AstNode | null)[] = [];
+
+    const compileAll = () => {
+      compiled = inputs.map((inp) => {
+        const s = inp.value.trim();
+        if (!s) return null;
+        try { return compileExpression(s); } catch { return null; }
+      });
+    };
+
+    const draw = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(200, Math.round(rect.width));
+      const h = Math.max(200, Math.round(rect.height));
+      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const cs = getComputedStyle(document.documentElement);
+      const bg = cs.getPropertyValue('--bg').trim() || '#0a0a0a';
+      const line = cs.getPropertyValue('--line').trim() || '#2e2e2e';
+      const muted = cs.getPropertyValue('--muted').trim() || '#929292';
+      const curveCols = [
+        cs.getPropertyValue('--accent').trim() || '#afff00',
+        cs.getPropertyValue('--info').trim() || '#00d9fc',
+        cs.getPropertyValue('--pink').trim() || '#ff12a3',
+      ];
+
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const halfW = w / 2;
+      const halfH = h / 2;
+      const toSx = (wx: number) => halfW + (wx - centerX) * ppu;
+      const toSy = (wy: number) => halfH - (wy - centerY) * ppu;
+
+      const rawStep = 75 / ppu;
+      const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+      const step = rawStep / mag < 2 ? mag : rawStep / mag < 5 ? 2 * mag : 5 * mag;
+
+      const minX = centerX - halfW / ppu;
+      const maxX = centerX + halfW / ppu;
+      const minY = centerY - halfH / ppu;
+      const maxY = centerY + halfH / ppu;
+
+      ctx.strokeStyle = line;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let gx = Math.floor(minX / step) * step; gx <= maxX; gx += step) {
+        const sx = toSx(gx);
+        ctx.moveTo(sx, 0); ctx.lineTo(sx, h);
+      }
+      for (let gy = Math.floor(minY / step) * step; gy <= maxY; gy += step) {
+        const sy = toSy(gy);
+        ctx.moveTo(0, sy); ctx.lineTo(w, sy);
+      }
+      ctx.stroke();
+
+      // Axes + labels
+      ctx.strokeStyle = muted;
+      ctx.lineWidth = 1.6;
+      const axY = toSy(0);
+      const axX = toSx(0);
+      ctx.beginPath();
+      if (axY >= 0 && axY <= h) { ctx.moveTo(0, axY); ctx.lineTo(w, axY); }
+      if (axX >= 0 && axX <= w) { ctx.moveTo(axX, 0); ctx.lineTo(axX, h); }
+      ctx.stroke();
+
+      ctx.fillStyle = muted;
+      ctx.font = '11px "JetBrains Mono", monospace';
+      for (let gx = Math.floor(minX / step) * step; gx <= maxX; gx += step) {
+        if (Math.abs(gx) < step * 0.01) continue;
+        const sx = toSx(gx);
+        const ly = Math.min(Math.max(axY + 14, 14), h - 6);
+        ctx.fillText(Number(gx.toFixed(2)).toString(), sx + 3, ly);
+      }
+
+      // Functions
+      const samples = Math.min(w * 2, 700);
+      compiled.forEach((node, idx) => {
+        if (!node) return;
+        ctx.strokeStyle = curveCols[idx % curveCols.length];
+        ctx.lineWidth = idx === activeInputIdx ? 2.8 : 2;
+        ctx.beginPath();
+        let started = false;
+        let lastSy = 0;
+        for (let i = 0; i <= samples; i++) {
+          const sx = (i / samples) * w;
+          const wx = centerX + (sx - halfW) / ppu;
+          let wy: number;
+          try { wy = evalAst(node, true, 0, wx); } catch { wy = NaN; }
+          if (!Number.isFinite(wy) || Math.abs(wy) > 1e5) {
+            started = false;
+            continue;
+          }
+          const sy = toSy(wy);
+          if (started && Math.abs(sy - lastSy) > h * 0.85) started = false;
+          if (!started) { ctx.moveTo(sx, sy); started = true; }
+          else ctx.lineTo(sx, sy);
+          lastSy = sy;
+        }
+        ctx.stroke();
+      });
+
+      // Traced point
+      if (tracePt) {
+        const [tx, ty] = tracePt;
+        const sx = toSx(tx);
+        const sy = toSy(ty);
+        if (sx >= 0 && sx <= w && sy >= 0 && sy <= h) {
+          const c = curveCols[activeInputIdx % curveCols.length];
+          ctx.fillStyle = bg;
+          ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = c;
+          ctx.beginPath(); ctx.arc(sx, sy, 4.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    };
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.15 : 0.87;
+      ppu = Math.min(340, Math.max(10, ppu * factor));
+      draw();
+    }, { passive: false });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      if (dragging) {
+        centerX -= (e.clientX - lastX) / ppu;
+        centerY += (e.clientY - lastY) / ppu;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        tracePt = null;
+        draw();
+      } else {
+        const sx = e.clientX - rect.left;
+        const wx = centerX + (sx - rect.width / 2) / ppu;
+        const node = compiled[activeInputIdx] ?? compiled.find(Boolean) ?? null;
+        if (node) {
+          try {
+            const wy = evalAst(node, true, 0, wx);
+            if (Number.isFinite(wy) && Math.abs(wy) < 1e5) {
+              tracePt = [wx, wy];
+              badge.textContent = `x = ${wx.toFixed(2)}   y = ${wy.toFixed(2)}`;
+              draw();
+              return;
+            }
+          } catch {}
+        }
+        tracePt = null;
+        badge.textContent = hintText;
+      }
+    });
+
+    canvas.addEventListener('pointerup', () => { dragging = false; });
+    canvas.addEventListener('pointerleave', () => {
+      dragging = false;
+      tracePt = null;
+      badge.textContent = hintText;
+      draw();
+    });
+
+    inputs.forEach((inp, idx) => {
+      inp.addEventListener('focus', () => { activeInputIdx = idx; draw(); });
+      inp.addEventListener('input', () => { activeInputIdx = idx; compileAll(); draw(); });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => {
+      b.addEventListener('click', () => {
+        inputs[activeInputIdx].value = b.dataset.preset!;
+        compileAll();
+        draw();
+      });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-zoom]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const z = b.dataset.zoom;
+        if (z === 'in') ppu = Math.min(340, ppu * 1.25);
+        else if (z === 'out') ppu = Math.max(10, ppu * 0.8);
+        else { centerX = 0; centerY = 0; ppu = 54; }
+        draw();
+      });
+    });
+
+    root.querySelector<HTMLButtonElement>('[data-export-png]')?.addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.download = 'rossmel-graph.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    });
+
+    const obs = new MutationObserver(() => draw());
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    window.addEventListener('resize', draw);
+
+    compileAll();
+    draw();
+  });
+</script>

@@ -1,0 +1,261 @@
+---
+import '../styles/global.css';
+import { CALCULATORS, calcHref, type CalcMeta, type Lang } from '../data/calculators';
+
+interface Props {
+  calc: CalcMeta;
+  lang: Lang;
+}
+
+const { calc, lang } = Astro.props;
+const otherLang: Lang = lang === 'es' ? 'en' : 'es';
+const title = lang === 'es' ? calc.seoTitleEs : calc.seoTitleEn;
+const description = lang === 'es' ? calc.descEs : calc.descEn;
+const [headWord, accentWord] = lang === 'es' ? calc.titlePartsEs : calc.titlePartsEn;
+const tips = lang === 'es' ? calc.tipsEs : calc.tipsEn;
+
+const siteBase = Astro.site ?? new URL('https://calc.rossmel.com');
+const canonical = new URL(calcHref(calc, lang), siteBase).href;
+const esUrl = new URL(calcHref(calc, 'es'), siteBase).href;
+const enUrl = new URL(calcHref(calc, 'en'), siteBase).href;
+const altPath = calcHref(calc, otherLang);
+
+const BRAND = 'https://brand.rossmel.com';
+const APK_URL = 'https://github.com/rossmelabasto/ross_calculator/releases/latest/download/ross_calculator.apk';
+const REPO_URL = 'https://github.com/rossmelabasto/ross_calculator';
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: `${headWord} ${accentWord} — Rossmel's Calculator`,
+    url: canonical,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'Web, Android',
+    inLanguage: lang,
+    description,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    author: {
+      '@type': 'Person',
+      name: 'Rossmel Abasto',
+      url: 'https://rossmel.com',
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: "Rossmel's Calculator", item: lang === 'es' ? siteBase.href : new URL('/en/', siteBase).href },
+      { '@type': 'ListItem', position: 2, name: `${headWord} ${accentWord}`, item: canonical },
+    ],
+  },
+];
+
+const ui = lang === 'es'
+  ? {
+      skip: 'Ir a la calculadora',
+      switchLabel: 'Switch to English',
+      themeLabel: 'Cambiar tema claro/oscuro',
+      allModes: 'Modos',
+      tipsTitle: 'Atajos y detalles',
+      androidBadge: 'APP ANDROID NATIVA · 2.5 MB',
+      androidTitle: "Lleva Rossmel's Calculator en tu teléfono",
+      androidDesc: 'Las mismas 11 calculadoras en Kotlin + Jetpack Compose, 100% offline, tema OLED puro, historial con exportación PDF y cero anuncios.',
+      androidCta: 'Descargar APK (v2.1.0)',
+      androidRepo: 'Ver en GitHub',
+      portfolioCta: 'Hecho por Rossmel Abasto',
+      moreTools: 'Más herramientas en tools.rossmel.com',
+      freeNote: 'Gratis · Sin anuncios · Corre 100% en tu navegador',
+    }
+  : {
+      skip: 'Skip to calculator',
+      switchLabel: 'Cambiar a Español',
+      themeLabel: 'Toggle light/dark theme',
+      allModes: 'Modes',
+      tipsTitle: 'Shortcuts & notes',
+      androidBadge: 'NATIVE ANDROID APP · 2.5 MB',
+      androidTitle: "Get Rossmel's Calculator on Android",
+      androidDesc: 'All 11 calculators built natively in Kotlin + Jetpack Compose, 100% offline, OLED dark & light themes, PDF history export, zero ads.',
+      androidCta: 'Download APK (v2.1.0)',
+      androidRepo: 'View on GitHub',
+      portfolioCta: 'Built by Rossmel Abasto',
+      moreTools: 'More tools at tools.rossmel.com',
+      freeNote: 'Free · No ads · Runs 100% in your browser',
+    };
+---
+
+<!doctype html>
+<html lang={lang} data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang="es" href={esUrl} />
+    <link rel="alternate" hreflang="en" href={enUrl} />
+    <link rel="alternate" hreflang="x-default" href={esUrl} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={lang === 'es' ? 'es_ES' : 'en_US'} />
+    <meta property="og:site_name" content="Rossmel's Calculator" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <link rel="preconnect" href={BRAND} crossorigin />
+    <link rel="stylesheet" href={`${BRAND}/fuentes.css`} />
+    <link rel="stylesheet" href={`${BRAND}/marca.css`} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f3f3f3" media="(prefers-color-scheme: light)" />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <!-- Theme hydration before first paint (zero FOUC) -->
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem('rc_theme');
+          var resolved = (saved === 'light' || saved === 'dark')
+            ? saved
+            : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+          document.documentElement.dataset.theme = resolved;
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) meta.setAttribute('content', resolved);
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="min-h-dvh flex flex-col">
+    <a href="#calculator-main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 btn">
+      {ui.skip}
+    </a>
+
+    <!-- Compact brand header -->
+    <header style="border-bottom: 1px solid var(--line);">
+      <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+        <a href={lang === 'es' ? '/' : '/en/'} class="flex min-w-0 items-center gap-2.5 font-display text-lg font-bold">
+          <img src="/favicon.svg" alt="R'C" width="28" height="28" class="rounded-md shrink-0" />
+          <span class="truncate">
+            Rossmel's <span style="color: var(--accent-text);">Calculator</span>
+          </span>
+        </a>
+
+        <div class="flex shrink-0 items-center gap-2">
+          <a href="#android-app" class="hidden sm:inline-flex btn text-xs font-mono" style="border-color: var(--accent); color: var(--accent-text);">
+            Android APK
+          </a>
+          <a href={altPath} hreflang={otherLang} lang={otherLang} class="btn text-xs font-mono" aria-label={ui.switchLabel}>
+            {otherLang.toUpperCase()}
+          </a>
+          <button id="rc-theme-toggle" type="button" class="btn px-2.5" aria-label={ui.themeLabel}>
+            <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Direct navigation rail across all 11 calculators -->
+      <nav aria-label={ui.allModes} class="mx-auto max-w-5xl px-4 pb-3">
+        <div class="no-scrollbar flex gap-1.5 overflow-x-auto py-0.5">
+          {CALCULATORS.map((item) => {
+            const active = item.id === calc.id;
+            return (
+              <a
+                href={calcHref(item, lang)}
+                aria-current={active ? 'page' : undefined}
+                class="shrink-0 rounded-full px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors"
+                style={
+                  active
+                    ? 'background: var(--accent); color: var(--accent-ink);'
+                    : 'background: var(--bg-2); color: var(--muted); border: 1px solid var(--line);'
+                }
+              >
+                {lang === 'es' ? item.shortEs : item.shortEn}
+              </a>
+            );
+          })}
+        </div>
+      </nav>
+    </header>
+
+    <!-- Main workspace: opens directly on the active calculator ("al punto") -->
+    <main id="calculator-main" class="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+      <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight">
+          {headWord} <span style="color: var(--accent-text);">{accentWord}</span>
+        </h1>
+        <p class="font-mono text-xs" style="color: var(--muted);">{ui.freeNote}</p>
+      </div>
+
+      <slot />
+
+      <!-- Compact useful guide + Android app promo (clean SEO without fluff) -->
+      <section class="mt-10 grid gap-5 md:grid-cols-2">
+        <article class="surface p-5">
+          <h2 class="font-display text-base font-bold mb-2.5">{ui.tipsTitle}</h2>
+          <p class="text-sm mb-3" style="color: var(--muted);">{description}</p>
+          <ul class="space-y-1.5 text-sm">
+            {tips.map((tip) => (
+              <li class="flex gap-2">
+                <span class="font-mono" style="color: var(--accent-text);">›</span>
+                <span>{tip}</span>
+              </li>
+            ))}
+          </ul>
+        </article>
+
+        <aside id="android-app" class="surface p-5 flex flex-col justify-between" style="border-color: var(--line);">
+          <div>
+            <span class="inline-block rounded-full px-2.5 py-1 font-mono text-[11px] font-bold mb-3" style="background: var(--bg-3); color: var(--accent-text);">
+              {ui.androidBadge}
+            </span>
+            <h2 class="font-display text-lg font-bold mb-1.5">{ui.androidTitle}</h2>
+            <p class="text-sm mb-4" style="color: var(--muted);">{ui.androidDesc}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <a href={APK_URL} class="btn btn-accent text-sm" rel="noopener">
+              {ui.androidCta}
+            </a>
+            <a href={REPO_URL} class="btn text-sm" target="_blank" rel="noopener noreferrer">
+              {ui.androidRepo}
+            </a>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="mt-8" style="border-top: 1px solid var(--line);">
+      <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm" style="color: var(--muted);">
+        <p class="font-mono text-xs">
+          Rossmel's Calculator v2.1.0 · <a href="https://calc.rossmel.com" class="brand-link">calc.rossmel.com</a>
+        </p>
+        <p class="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+          <a href="https://rossmel.com" class="brand-link" target="_blank" rel="noopener noreferrer">{ui.portfolioCta}</a>
+          <span>·</span>
+          <a href="https://tools.rossmel.com" class="brand-link" target="_blank" rel="noopener noreferrer">{ui.moreTools}</a>
+          <span>·</span>
+          <a href={REPO_URL} class="brand-link" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </p>
+      </div>
+    </footer>
+
+    <script>
+      const toggle = document.getElementById('rc-theme-toggle');
+      toggle?.addEventListener('click', () => {
+        const root = document.documentElement;
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        try { localStorage.setItem('rc_theme', next); } catch {}
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.setAttribute('content', next);
+      });
+    </script>
+  </body>
+</html>

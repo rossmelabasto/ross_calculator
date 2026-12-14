@@ -1,0 +1,190 @@
+@import "tailwindcss";
+
+/*
+ * ross_brand tokens (v1.2.0) with full local fallbacks so the app renders identically
+ * whether brand.rossmel.com is reachable or offline.
+ */
+:root {
+  color-scheme: light dark;
+  --bg: #0a0a0a;
+  --bg-2: #171717;
+  --bg-3: #222222;
+  --line: #2e2e2e;
+  --muted: #929292;
+  --fg: #ebebeb;
+  --accent: #afff00;
+  --accent-ink: #0a0a0a;
+  --accent-text: #afff00;
+  --second: #8002fe;
+  --second-text: #a685fe;
+  --success: #afff00;
+  --danger: #ff3658;
+  --warning: #fd9905;
+  --highlight: #fddc09;
+  --info: #00d9fc;
+  --link: #0f87ff;
+  --pink: #ff12a3;
+  --equals-bg: #929292;
+  --equals-ink: #0a0a0a;
+  --radius-sm: 6px;
+  --radius-md: 13px;
+  --radius-lg: 24px;
+  --font-display: 'Chakra Petch', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f3f3;
+  --bg-2: #e8e8e8;
+  --bg-3: #dedede;
+  --line: #d1d1d1;
+  --muted: #636363;
+  --fg: #121212;
+  --accent: #8002fe;
+  --accent-ink: #ffffff;
+  --accent-text: #8002fe;
+  --second: #afff00;
+  --second-text: #4b7101;
+  --success: #4b7101;
+  --danger: #dd0141;
+  --warning: #a16004;
+  --highlight: #806e05;
+  --info: #037a8f;
+  --link: #036ed4;
+  --pink: #d30186;
+  --equals-bg: #121212;
+  --equals-ink: #f3f3f3;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display { font-family: var(--font-display); }
+.font-mono { font-family: var(--font-mono); }
+
+.surface {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--fg);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 80ms ease;
+}
+
+.btn:hover {
+  background: var(--bg-3);
+  border-color: var(--accent);
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn-accent {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+.btn-accent:hover {
+  filter: brightness(0.93);
+  background: var(--accent);
+}
+
+.calc-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  user-select: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 70ms ease, filter 100ms ease, background-color 100ms ease;
+}
+
+.calc-key:active {
+  transform: scale(0.95);
+}
+
+.calc-key:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.key-digit { background: var(--bg-2); color: var(--fg); }
+.key-digit:hover:not(:disabled) { background: var(--bg-3); }
+.key-special { background: var(--bg-2); color: var(--accent-text); }
+.key-special:hover:not(:disabled) { background: var(--bg-3); }
+.key-sci { background: var(--bg-3); color: var(--fg); }
+.key-sci:hover:not(:disabled) { border-color: var(--accent); }
+.key-op { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.key-op:hover:not(:disabled) { filter: brightness(0.93); }
+.key-eq { background: var(--equals-bg); color: var(--equals-ink); font-weight: 700; }
+.key-eq:hover:not(:disabled) { filter: brightness(1.08); }
+.key-clear { background: var(--bg-2); color: var(--danger); font-weight: 700; }
+.key-clear:hover:not(:disabled) { background: var(--bg-3); }
+
+.brand-input {
+  width: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.65rem 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.brand-input:focus {
+  border-color: var(--accent);
+}
+
+.brand-link {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.brand-link:hover {
+  opacity: 0.85;
+}
+
+/* Theme icon visibility */
+:root[data-theme="dark"] .icon-moon { display: none; }
+:root[data-theme="light"] .icon-sun { display: none; }
+
+/* Hide scrollbars on horizontal pill rails */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

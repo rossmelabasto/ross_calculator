@@ -1,0 +1,21 @@
+---
+import CalcLayout from '../../layouts/CalcLayout.astro';
+import CalculatorRenderer from '../../components/CalculatorRenderer.astro';
+import { CALCULATORS, type CalcMeta } from '../../data/calculators';
+
+export function getStaticPaths() {
+  return CALCULATORS.filter((c) => c.slugEn !== '').map((calc) => ({
+    params: { slug: calc.slugEn },
+    props: { calc },
+  }));
+}
+
+interface Props {
+  calc: CalcMeta;
+}
+const { calc } = Astro.props;
+---
+
+<CalcLayout calc={calc} lang="en">
+  <CalculatorRenderer calc={calc} lang="en" />
+</CalcLayout>

@@ -1,0 +1,6 @@
+{
+  "versionCode": 3,
+  "versionName": "2.1.0",
+  "apkUrl": "https://github.com/rossmelabasto/ross_calculator/releases/latest/download/ross_calculator.apk",
+  "notes": "11 calculadoras nativas, tema ross_brand OLED/Claro, historial persistente con exportacion PDF, divisas offline (incluye BOB) y actualizador integrado."
+}

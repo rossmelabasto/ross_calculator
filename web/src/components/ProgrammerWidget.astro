@@ -1,0 +1,187 @@
+---
+import type { Lang } from '../data/calculators';
+
+interface Props {
+  lang: Lang;
+}
+void Astro.props;
+---
+
+<div class="surface p-5 space-y-4 max-w-2xl" data-prog-root>
+  <div class="flex items-center justify-between gap-2">
+    <button type="button" data-word-btn class="btn text-xs font-mono" style="color: var(--accent-text);">QWORD (64b)</button>
+    <div data-pending-op class="font-mono text-sm font-bold" style="color: var(--accent-text);"></div>
+  </div>
+
+  <div data-prog-display class="rounded-[13px] px-4 py-3 text-right font-mono text-3xl font-bold truncate" style="background: var(--bg); border: 1px solid var(--line);">
+    0
+  </div>
+
+  <!-- Synchronized HEX / DEC / OCT / BIN rows -->
+  <div class="space-y-1.5">
+    {(['HEX', 'DEC', 'OCT', 'BIN'] as const).map((r) => (
+      <button
+        type="button"
+        data-radix-row={r}
+        class="w-full flex items-center justify-between rounded-[10px] px-3 py-2 font-mono text-sm cursor-pointer"
+        style={r === 'DEC' ? 'background: var(--bg-3); border: 1px solid var(--accent);' : 'background: var(--bg); border: 1px solid var(--line);'}
+      >
+        <span class="font-bold w-12 text-left" style={r === 'DEC' ? 'color: var(--accent-text);' : 'color: var(--muted);'}>{r}</span>
+        <span data-radix-val={r} class="truncate text-right flex-1">0</span>
+      </button>
+    ))}
+  </div>
+
+  <!-- Clean 5-col keypad: A-F on left, 7-9/4-6/1-3 classic numpad on right -->
+  <div class="grid grid-cols-5 gap-2">
+    <button type="button" class="calc-key key-sci h-11 text-xs" data-bitop="AND">AND</button>
+    <button type="button" class="calc-key key-sci h-11 text-xs" data-bitop="OR">OR</button>
+    <button type="button" class="calc-key key-sci h-11 text-xs" data-bitop="XOR">XOR</button>
+    <button type="button" class="calc-key key-sci h-11 text-xs" data-paction="NOT">NOT</button>
+    <button type="button" class="calc-key key-clear h-11 text-sm" data-paction="C">C</button>
+
+    <button type="button" class="calc-key key-sci h-11 text-xs" data-bitop="<<">&lt;&lt;</button>
+    <button type="button" class="calc-key key-sci h-11 text-xs" data-bitop=">>">&gt;&gt;</button>
+    <button type="button" class="calc-key key-sci h-11 text-xs" data-bitop="MOD">MOD</button>
+    <button type="button" class="calc-key key-sci h-11 text-xs" data-bitop="NAND">NAND</button>
+    <button type="button" class="calc-key key-special h-11 text-sm" data-paction="DEL">⌫</button>
+
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="A">A</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="B">B</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="7">7</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="8">8</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="9">9</button>
+
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="C">C</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="D">D</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="4">4</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="5">5</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="6">6</button>
+
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="E">E</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="F">F</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="1">1</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="2">2</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="3">3</button>
+
+    <button type="button" class="calc-key key-op h-12 text-lg" data-bitop="/">÷</button>
+    <button type="button" class="calc-key key-op h-12 text-lg" data-bitop="*">×</button>
+    <button type="button" class="calc-key key-op h-12 text-lg" data-bitop="-">−</button>
+    <button type="button" class="calc-key key-op h-12 text-lg" data-bitop="+">+</button>
+    <button type="button" class="calc-key key-digit h-12 text-base" data-pdigit="0">0</button>
+
+    <button type="button" class="calc-key key-special h-12 text-sm" data-paction="SIGN">+/-</button>
+    <button type="button" class="calc-key key-sci h-12 text-xs" data-bitop="NOR">NOR</button>
+    <button type="button" class="calc-key key-eq h-12 text-xl col-span-3" data-paction="=">=</button>
+  </div>
+</div>
+
+<script>
+  import { formatRadix, maskSigned, maskUnsigned, applyBitOp, type WordBits } from '../lib/engines';
+
+  const WORDS: [WordBits, string][] = [[64, 'QWORD'], [32, 'DWORD'], [16, 'WORD'], [8, 'BYTE']];
+  const RADIX_MAP = { HEX: 16, DEC: 10, OCT: 8, BIN: 2 } as const;
+
+  document.querySelectorAll<HTMLElement>('[data-prog-root]').forEach((root) => {
+    const disp = root.querySelector<HTMLElement>('[data-prog-display]')!;
+    const wordBtn = root.querySelector<HTMLButtonElement>('[data-word-btn]')!;
+    const opBadge = root.querySelector<HTMLElement>('[data-pending-op]')!;
+    const digitBtns = root.querySelectorAll<HTMLButtonElement>('[data-pdigit]');
+    const radixRows = root.querySelectorAll<HTMLButtonElement>('[data-radix-row]');
+
+    let value = 0n;
+    let acc: bigint | null = null;
+    let pendingOp: string | null = null;
+    let resetNext = false;
+    let radixKey: keyof typeof RADIX_MAP = 'DEC';
+    let wordIdx = 0;
+
+    const bits = (): WordBits => WORDS[wordIdx][0];
+
+    const render = () => {
+      const b = bits();
+      const base = RADIX_MAP[radixKey];
+      disp.textContent = formatRadix(value, base, b);
+      wordBtn.textContent = `${WORDS[wordIdx][1]} (${b}b)`;
+      opBadge.textContent = pendingOp ?? '';
+
+      (['HEX', 'DEC', 'OCT', 'BIN'] as const).forEach((rk) => {
+        const el = root.querySelector<HTMLElement>(`[data-radix-val="${rk}"]`);
+        if (el) el.textContent = formatRadix(value, RADIX_MAP[rk], b);
+      });
+
+      radixRows.forEach((row) => {
+        const active = row.dataset.radixRow === radixKey;
+        row.style.background = active ? 'var(--bg-3)' : 'var(--bg)';
+        row.style.borderColor = active ? 'var(--accent)' : 'var(--line)';
+        const lbl = row.firstElementChild as HTMLElement;
+        lbl.style.color = active ? 'var(--accent-text)' : 'var(--muted)';
+      });
+
+      digitBtns.forEach((btn) => {
+        const v = parseInt(btn.dataset.pdigit!, 16);
+        btn.disabled = v >= base;
+      });
+    };
+
+    radixRows.forEach((row) => {
+      row.addEventListener('click', () => {
+        radixKey = row.dataset.radixRow as keyof typeof RADIX_MAP;
+        render();
+      });
+    });
+
+    wordBtn.addEventListener('click', () => {
+      wordIdx = (wordIdx + 1) % WORDS.length;
+      value = maskSigned(value, bits());
+      render();
+    });
+
+    digitBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const base = BigInt(RADIX_MAP[radixKey]);
+        const d = BigInt(parseInt(btn.dataset.pdigit!, 16));
+        const cur = resetNext ? 0n : value;
+        const u = radixKey === 'DEC' ? cur : maskUnsigned(cur, bits());
+        value = maskSigned(radixKey === 'DEC' && cur < 0n ? cur * 10n - d : u * base + d, bits());
+        resetNext = false;
+        render();
+      });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-bitop]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const op = btn.dataset.bitop!;
+        if (acc !== null && pendingOp && !resetNext) {
+          const r = applyBitOp(acc, value, pendingOp, bits());
+          if (r !== null) { value = r; acc = r; }
+        } else {
+          acc = value;
+        }
+        pendingOp = op;
+        resetNext = true;
+        render();
+      });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-paction]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const a = btn.dataset.paction!;
+        if (a === 'C') { value = 0n; acc = null; pendingOp = null; resetNext = false; }
+        else if (a === 'DEL') {
+          const base = BigInt(RADIX_MAP[radixKey]);
+          value = maskSigned(radixKey === 'DEC' ? value / 10n : maskUnsigned(value, bits()) / base, bits());
+        } else if (a === 'NOT') { value = maskSigned(~value, bits()); }
+        else if (a === 'SIGN') { value = maskSigned(-value, bits()); }
+        else if (a === '=' && acc !== null && pendingOp) {
+          const r = applyBitOp(acc, value, pendingOp, bits());
+          if (r !== null) value = r;
+          acc = null; pendingOp = null; resetNext = true;
+        }
+        render();
+      });
+    });
+
+    render();
+  });
+</script>

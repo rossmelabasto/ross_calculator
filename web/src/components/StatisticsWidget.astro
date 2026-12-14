@@ -1,0 +1,145 @@
+---
+import type { Lang } from '../data/calculators';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = lang === 'es'
+  ? {
+      label: 'Datos (separados por coma, espacio o salto de línea)',
+      clear: 'Limpiar',
+      mean: 'Media', median: 'Mediana', mode: 'Moda', count: 'n (Cantidad)',
+      sum: 'Suma', minMax: 'Mín / Máx', range: 'Rango', sdS: 'Desv. Est. (s)',
+      sdP: 'Desv. Est. (σ)', varS: 'Varianza (s²)', quartiles: 'Cuartiles (Q1 / Q2 / Q3)',
+    }
+  : {
+      label: 'Dataset (comma, space, or newline separated)',
+      clear: 'Clear',
+      mean: 'Mean', median: 'Median', mode: 'Mode', count: 'n (Count)',
+      sum: 'Sum', minMax: 'Min / Max', range: 'Range', sdS: 'Std Dev (s)',
+      sdP: 'Std Dev (σ)', varS: 'Variance (s²)', quartiles: 'Quartiles (Q1 / Q2 / Q3)',
+    };
+---
+
+<div class="surface p-5 space-y-5" data-stats-root>
+  <div class="space-y-2">
+    <div class="flex items-center justify-between">
+      <label for="rc-stats-input" class="text-xs font-mono" style="color:var(--muted)">{t.label}</label>
+      <button type="button" data-stats-clear class="font-mono text-xs" style="color:var(--danger)">{t.clear}</button>
+    </div>
+    <textarea id="rc-stats-input" data-stats-input rows="3" class="brand-input">12, 15, 18, 18, 21, 25, 30</textarea>
+  </div>
+
+  <div class="rounded-[13px] p-3" style="background: var(--bg); border: 1px solid var(--line);">
+    <canvas data-stats-canvas class="block w-full h-32"></canvas>
+  </div>
+
+  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    {[
+      ['mean', t.mean, true],
+      ['median', t.median, true],
+      ['mode', t.mode, false],
+      ['count', t.count, false],
+      ['sum', t.sum, false],
+      ['minmax', t.minMax, false],
+      ['range', t.range, false],
+      ['sds', t.sdS, false],
+      ['sdp', t.sdP, false],
+      ['vars', t.varS, false],
+      ['quartiles', t.quartiles, false],
+    ].map(([k, lbl, hi]) => (
+      <div class="rounded-[13px] px-4 py-3" style="background: var(--bg); border: 1px solid var(--line);">
+        <div class="text-xs font-mono" style="color:var(--muted)">{lbl}</div>
+        <div data-stat-out={k} class={`font-mono font-bold mt-0.5 ${hi ? 'text-xl' : 'text-base'}`} style={hi ? 'color:var(--accent-text)' : ''}>—</div>
+      </div>
+    ))}
+  </div>
+</div>
+
+<script>
+  import { analyzeStats, fmtMatNum } from '../lib/engines';
+
+  document.querySelectorAll<HTMLElement>('[data-stats-root]').forEach((root) => {
+    const input = root.querySelector<HTMLTextAreaElement>('[data-stats-input]')!;
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-stats-canvas]')!;
+    const ctx = canvas.getContext('2d')!;
+    const clearBtn = root.querySelector<HTMLButtonElement>('[data-stats-clear]')!;
+
+    const set = (k: string, v: string) => {
+      const el = root.querySelector<HTMLElement>(`[data-stat-out="${k}"]`);
+      if (el) el.textContent = v;
+    };
+
+    const drawChart = (vals: number[], mean: number) => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(200, Math.round(rect.width));
+      const h = Math.max(80, Math.round(rect.height));
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      if (!vals.length) return;
+
+      const cs = getComputedStyle(document.documentElement);
+      const accent = cs.getPropertyValue('--accent').trim() || '#afff00';
+      const info = cs.getPropertyValue('--info').trim() || '#00d9fc';
+
+      const maxAbs = Math.max(...vals.map((v) => Math.abs(v)), 1e-6);
+      const gap = 6;
+      const barW = Math.max(4, (w - gap * (vals.length - 1)) / vals.length);
+
+      ctx.fillStyle = accent;
+      vals.forEach((v, i) => {
+        const frac = Math.max(0.05, Math.abs(v) / maxAbs);
+        const bh = (h - 10) * frac;
+        ctx.fillRect(i * (barW + gap), h - bh, barW, bh);
+      });
+
+      const meanY = h - (h - 10) * (Math.abs(mean) / maxAbs);
+      ctx.strokeStyle = info;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, meanY);
+      ctx.lineTo(w, meanY);
+      ctx.stroke();
+    };
+
+    const update = () => {
+      const vals = input.value
+        .split(/[\s,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map(Number)
+        .filter((n) => Number.isFinite(n));
+
+      const st = analyzeStats(vals);
+      if (!st) {
+        ['mean', 'median', 'mode', 'count', 'sum', 'minmax', 'range', 'sds', 'sdp', 'vars', 'quartiles'].forEach((k) => set(k, '—'));
+        drawChart([], 0);
+        return;
+      }
+
+      set('mean', fmtMatNum(st.mean));
+      set('median', fmtMatNum(st.median));
+      set('mode', st.modes.length ? st.modes.map(fmtMatNum).join(', ') : '—');
+      set('count', String(st.count));
+      set('sum', fmtMatNum(st.sum));
+      set('minmax', `${fmtMatNum(st.min)} / ${fmtMatNum(st.max)}`);
+      set('range', fmtMatNum(st.range));
+      set('sds', st.sdSample !== null ? fmtMatNum(st.sdSample) : '—');
+      set('sdp', fmtMatNum(st.sdPop));
+      set('vars', st.varSample !== null ? fmtMatNum(st.varSample) : '—');
+      set('quartiles', `${fmtMatNum(st.q1)} / ${fmtMatNum(st.q2)} / ${fmtMatNum(st.q3)} (IQR ${fmtMatNum(st.iqr)})`);
+      drawChart(vals, st.mean);
+    };
+
+    input.addEventListener('input', update);
+    clearBtn.addEventListener('click', () => { input.value = ''; update(); });
+    window.addEventListener('resize', update);
+    const obs = new MutationObserver(update);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    update();
+  });
+</script>

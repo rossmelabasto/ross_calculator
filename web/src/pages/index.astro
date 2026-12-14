@@ -1,0 +1,11 @@
+---
+import CalcLayout from '../layouts/CalcLayout.astro';
+import CalculatorRenderer from '../components/CalculatorRenderer.astro';
+import { getCalcById } from '../data/calculators';
+
+const calc = getCalcById('basic');
+---
+
+<CalcLayout calc={calc} lang="es">
+  <CalculatorRenderer calc={calc} lang="es" />
+</CalcLayout>

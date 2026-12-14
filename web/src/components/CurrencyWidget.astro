@@ -1,0 +1,143 @@
+---
+import type { Lang } from '../data/calculators';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = lang === 'es'
+  ? { updated: 'Actualizado', refresh: 'Actualizar tasas', quick: 'Monedas rápidas' }
+  : { updated: 'Updated', refresh: 'Refresh rates', quick: 'Quick currencies' };
+const quickCodes = ['USD', 'BOB', 'EUR', 'ARS', 'BRL', 'PEN', 'CLP', 'MXN'];
+---
+
+<div class="surface p-5 space-y-5" data-currency-root data-updated-label={t.updated}>
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <div data-rate-line class="font-mono text-sm font-bold" style="color: var(--accent-text);">1 USD = 12.0822 BOB</div>
+      <div data-updated-line class="text-xs" style="color: var(--muted);">{t.updated}: Offline</div>
+    </div>
+    <button type="button" data-refresh class="btn text-xs font-mono">{t.refresh}</button>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-[1fr_auto_1fr] items-end">
+    <div class="space-y-2">
+      <select data-cur-from class="brand-input text-sm"></select>
+      <input type="number" step="any" data-cur-from-val value="1" class="brand-input text-2xl font-bold" />
+    </div>
+    <button type="button" data-cur-swap class="btn h-12 w-12 rounded-full self-center mx-auto font-mono text-lg" aria-label="Swap">⇄</button>
+    <div class="space-y-2">
+      <select data-cur-to class="brand-input text-sm"></select>
+      <input type="number" step="any" data-cur-to-val value="12.0822" class="brand-input text-2xl font-bold" />
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="font-mono text-xs" style="color: var(--muted);">{t.quick}:</span>
+    {quickCodes.map((code) => (
+      <button type="button" data-quick-code={code} class="rounded-full px-3 py-1 font-mono text-xs font-semibold cursor-pointer" style="background: var(--bg-3); color: var(--fg);">
+        {code}
+      </button>
+    ))}
+  </div>
+</div>
+
+<script>
+  const CACHE_KEY = 'rc_web_currency_cache';
+  const TTL_MS = 24 * 60 * 60 * 1000;
+  const FALLBACK: Record<string, number> = {
+    USD: 1, BOB: 12.082225, EUR: 0.926923, GBP: 0.77397, ARS: 1629.1393,
+    BRL: 5.743835, CLP: 1035.031, PEN: 3.476069, COP: 3520.4475, MXN: 19.84738,
+    CAD: 1.4, JPY: 161.4, CNY: 7.25, CHF: 0.88,
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-currency-root]').forEach((root) => {
+    const fromSel = root.querySelector<HTMLSelectElement>('[data-cur-from]')!;
+    const toSel = root.querySelector<HTMLSelectElement>('[data-cur-to]')!;
+    const fromVal = root.querySelector<HTMLInputElement>('[data-cur-from-val]')!;
+    const toVal = root.querySelector<HTMLInputElement>('[data-cur-to-val]')!;
+    const rateLine = root.querySelector<HTMLElement>('[data-rate-line]')!;
+    const updatedLine = root.querySelector<HTMLElement>('[data-updated-line]')!;
+    const refreshBtn = root.querySelector<HTMLButtonElement>('[data-refresh]')!;
+    const swapBtn = root.querySelector<HTMLButtonElement>('[data-cur-swap]')!;
+    const updatedPrefix = root.dataset.updatedLabel || 'Updated';
+
+    let rates: Record<string, number> = { ...FALLBACK };
+
+    const fmt = (v: number) => (v >= 1 || v === 0 ? Number(v.toFixed(4)).toString() : Number(v.toPrecision(6)).toString());
+
+    const populate = (keepFrom = 'USD', keepTo = 'BOB') => {
+      const codes = Object.keys(rates).sort();
+      const html = codes.map((c) => `<option value="${c}">${c}</option>`).join('');
+      fromSel.innerHTML = html;
+      toSel.innerHTML = html;
+      fromSel.value = rates[keepFrom] ? keepFrom : 'USD';
+      toSel.value = rates[keepTo] ? keepTo : 'BOB';
+      recompute(true);
+    };
+
+    const recompute = (fromSource: boolean) => {
+      const rF = rates[fromSel.value] || 1;
+      const rT = rates[toSel.value] || 1;
+      const v = Number(fromSource ? fromVal.value : toVal.value);
+      if (!Number.isNaN(v)) {
+        if (fromSource) toVal.value = fmt((v / rF) * rT);
+        else fromVal.value = fmt((v / rT) * rF);
+      }
+      rateLine.textContent = `1 ${fromSel.value} = ${fmt(rT / rF)} ${toSel.value}`;
+    };
+
+    const loadRates = async (force = false) => {
+      if (!force) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+          if (cached && Date.now() - cached.ts < TTL_MS && cached.rates) {
+            rates = cached.rates;
+            updatedLine.textContent = `${updatedPrefix}: ${cached.label}`;
+            populate(fromSel.value || 'USD', toSel.value || 'BOB');
+            return;
+          }
+        } catch {}
+      }
+      try {
+        const resp = await fetch('https://open.er-api.com/v6/latest/USD');
+        if (!resp.ok) throw new Error();
+        const data = await resp.json();
+        if (data.result === 'success' && data.rates) {
+          rates = data.rates;
+          const label = String(data.time_last_update_utc || 'Today').slice(0, 16);
+          updatedLine.textContent = `${updatedPrefix}: ${label}`;
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), label, rates })); } catch {}
+          populate(fromSel.value || 'USD', toSel.value || 'BOB');
+        }
+      } catch {
+        updatedLine.textContent = `${updatedPrefix}: Offline`;
+        populate(fromSel.value || 'USD', toSel.value || 'BOB');
+      }
+    };
+
+    fromVal.addEventListener('input', () => recompute(true));
+    toVal.addEventListener('input', () => recompute(false));
+    fromSel.addEventListener('change', () => recompute(true));
+    toSel.addEventListener('change', () => recompute(true));
+    swapBtn.addEventListener('click', () => {
+      const t = fromSel.value;
+      fromSel.value = toSel.value;
+      toSel.value = t;
+      recompute(true);
+    });
+    refreshBtn.addEventListener('click', () => loadRates(true));
+    root.querySelectorAll<HTMLButtonElement>('[data-quick-code]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const code = b.dataset.quickCode!;
+        if (rates[code]) {
+          toSel.value = code;
+          recompute(true);
+        }
+      });
+    });
+
+    populate('USD', 'BOB');
+    loadRates(false);
+  });
+</script>

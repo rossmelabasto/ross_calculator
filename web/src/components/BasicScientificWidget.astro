@@ -1,0 +1,357 @@
+---
+import type { Lang } from '../data/calculators';
+
+interface Props {
+  mode: 'basic' | 'scientific';
+  lang: Lang;
+}
+
+const { mode, lang } = Astro.props;
+const isSci = mode === 'scientific';
+const t = lang === 'es'
+  ? { history: 'Historial', empty: 'Sin cálculos aún', clear: 'Borrar', copy: 'Copiar', copied: 'Copiado', reuse: 'Clic para reutilizar' }
+  : { history: 'History', empty: 'No history yet', clear: 'Clear', copy: 'Copy', copied: 'Copied', reuse: 'Click to reuse' };
+---
+
+<div
+  class="grid gap-5 lg:grid-cols-[1fr_290px]"
+  data-calc-root
+  data-mode={mode}
+  data-copied-label={t.copied}
+  data-copy-label={t.copy}
+>
+  <div class="surface p-4 sm:p-5 flex flex-col gap-3">
+    <!-- Top bar: angle badge + memory & clear -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        {isSci && (
+          <button type="button" data-action="RAD_TOGGLE" class="rounded-lg px-2.5 py-1 font-mono text-xs font-bold" style="background: var(--bg-3); color: var(--accent-text);">
+            RAD
+          </button>
+        )}
+        <span data-mem-badge hidden class="rounded-lg px-2 py-1 font-mono text-xs font-bold" style="background: var(--bg-3); color: var(--accent-text);">M</span>
+      </div>
+      <div class="flex items-center gap-1.5 font-mono text-xs">
+        <button type="button" data-action="MC" class="rounded-lg px-2.5 py-1" style="background: var(--bg-3); color: var(--muted);">MC</button>
+        <button type="button" data-action="MR" class="rounded-lg px-2.5 py-1" style="background: var(--bg-3); color: var(--muted);">MR</button>
+        <button type="button" data-action="M+" class="rounded-lg px-2.5 py-1" style="background: var(--bg-3); color: var(--muted);">M+</button>
+        <button type="button" data-action="M-" class="rounded-lg px-2.5 py-1" style="background: var(--bg-3); color: var(--muted);">M-</button>
+        <button type="button" data-action="COPY" class="rounded-lg px-2.5 py-1" style="background: var(--bg-3); color: var(--fg);">{t.copy}</button>
+        <button type="button" data-action="C" class="rounded-lg px-2.5 py-1 font-bold" style="background: var(--bg-3); color: var(--danger);">C</button>
+      </div>
+    </div>
+
+    <!-- Display -->
+    <div class="rounded-[13px] px-4 py-3 text-right" style="background: var(--bg); border: 1px solid var(--line);">
+      <input
+        type="text"
+        data-expr-input
+        value=""
+        placeholder="0"
+        aria-label="Expression"
+        autocomplete="off"
+        spellcheck="false"
+        class="w-full bg-transparent text-right font-mono text-3xl sm:text-4xl font-bold outline-none"
+        style="color: var(--fg);"
+      />
+      <div data-live-out class="min-h-7 font-mono text-lg sm:text-xl font-medium truncate mt-1" style="color: var(--muted);"></div>
+    </div>
+
+    <!-- Scientific rows (only in scientific mode) -->
+    {isSci && (
+      <div class="grid grid-cols-4 gap-2" data-sci-grid>
+        <button type="button" class="calc-key key-special h-11 text-sm" data-action="2ND">2nd</button>
+        <button type="button" class="calc-key key-op h-11 text-sm" data-action="RAD_TOGGLE" data-rad-key>Rad</button>
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="sqrt" data-primary="√" data-secondary="∛">√</button>
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="abs" data-primary="|x|" data-secondary="ANS">|x|</button>
+
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="sin" data-primary="sin" data-secondary="sin⁻¹">sin</button>
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="cos" data-primary="cos" data-secondary="cos⁻¹">cos</button>
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="tan" data-primary="tan" data-secondary="tan⁻¹">tan</button>
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="pi" data-primary="π" data-secondary="sinh">π</button>
+
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="ln" data-primary="ln" data-secondary="log₂">ln</button>
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="log" data-primary="log" data-secondary="10ˣ">log</button>
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="inv" data-primary="1/x" data-secondary="cosh">1/x</button>
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="e" data-primary="e" data-secondary="tanh">e</button>
+
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="exp" data-primary="eˣ" data-secondary="2ˣ">eˣ</button>
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="sq" data-primary="x²" data-secondary="x³">x²</button>
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="pow" data-primary="xʸ" data-secondary="mod">xʸ</button>
+        <button type="button" class="calc-key key-sci h-11 text-sm" data-sci-btn="fact" data-primary="x!" data-secondary="x!">x!</button>
+      </div>
+    )}
+
+    <!-- Core 5x4 keypad -->
+    <div class="grid grid-cols-4 gap-2.5">
+      <button type="button" class="calc-key key-special h-14 sm:h-16 text-lg" data-key="()">( )</button>
+      <button type="button" class="calc-key key-op h-14 sm:h-16 text-xl" data-key="%">%</button>
+      <button type="button" class="calc-key key-op h-14 sm:h-16 text-2xl" data-key="÷">÷</button>
+      <button type="button" class="calc-key key-special h-14 sm:h-16 text-lg" data-action="DEL" aria-label="Backspace">⌫</button>
+
+      <button type="button" class="calc-key key-digit h-14 sm:h-16 text-xl" data-key="7">7</button>
+      <button type="button" class="calc-key key-digit h-14 sm:h-16 text-xl" data-key="8">8</button>
+      <button type="button" class="calc-key key-digit h-14 sm:h-16 text-xl" data-key="9">9</button>
+      <button type="button" class="calc-key key-op h-14 sm:h-16 text-2xl" data-key="×">×</button>
+
+      <button type="button" class="calc-key key-digit h-14 sm:h-16 text-xl" data-key="4">4</button>
+      <button type="button" class="calc-key key-digit h-14 sm:h-16 text-xl" data-key="5">5</button>
+      <button type="button" class="calc-key key-digit h-14 sm:h-16 text-xl" data-key="6">6</button>
+      <button type="button" class="calc-key key-op h-14 sm:h-16 text-2xl" data-key="−">−</button>
+
+      <button type="button" class="calc-key key-digit h-14 sm:h-16 text-xl" data-key="1">1</button>
+      <button type="button" class="calc-key key-digit h-14 sm:h-16 text-xl" data-key="2">2</button>
+      <button type="button" class="calc-key key-digit h-14 sm:h-16 text-xl" data-key="3">3</button>
+      <button type="button" class="calc-key key-op h-14 sm:h-16 text-2xl" data-key="+">+</button>
+
+      <button type="button" class="calc-key key-special h-14 sm:h-16 text-lg" data-action="SIGN">+/-</button>
+      <button type="button" class="calc-key key-digit h-14 sm:h-16 text-xl" data-key="0">0</button>
+      <button type="button" class="calc-key key-special h-14 sm:h-16 text-2xl" data-key=".">.</button>
+      <button type="button" class="calc-key key-eq h-14 sm:h-16 text-2xl" data-action="=">=</button>
+    </div>
+  </div>
+
+  <!-- Persistent History Sidebar -->
+  <aside class="surface p-4 flex flex-col max-h-[540px]">
+    <div class="flex items-center justify-between mb-2">
+      <h2 class="font-display text-base font-bold" style="color: var(--accent-text);">{t.history}</h2>
+      <button type="button" data-history-clear class="font-mono text-xs" style="color: var(--danger);">{t.clear}</button>
+    </div>
+    <p class="text-xs mb-2.5" style="color: var(--muted);">{t.reuse}</p>
+    <div data-history-list class="flex-1 overflow-y-auto space-y-2 pr-1">
+      <p class="text-xs py-8 text-center" style="color: var(--muted);">{t.empty}</p>
+    </div>
+  </aside>
+</div>
+
+<script>
+  import { evaluateExpression, autoCloseParens, formatNumber } from '../lib/mathEngine';
+
+  interface HistItem { expr: string; res: string; }
+  const HIST_KEY = 'rc_web_history';
+
+  document.querySelectorAll<HTMLElement>('[data-calc-root]').forEach((root) => {
+    const input = root.querySelector<HTMLInputElement>('[data-expr-input]')!;
+    const liveOut = root.querySelector<HTMLElement>('[data-live-out]')!;
+    const memBadge = root.querySelector<HTMLElement>('[data-mem-badge]');
+    const histList = root.querySelector<HTMLElement>('[data-history-list]')!;
+    const histClear = root.querySelector<HTMLButtonElement>('[data-history-clear]')!;
+    const copyBtn = root.querySelector<HTMLButtonElement>('[data-action="COPY"]');
+    const copiedLabel = root.dataset.copiedLabel || 'Copied';
+    const copyLabel = root.dataset.copyLabel || 'Copy';
+
+    let isRadian = true;
+    let isSecond = false;
+    let memory: number | null = null;
+    let lastAns = 0;
+    let justEvaluated = false;
+
+    const loadHistory = (): HistItem[] => {
+      try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch { return []; }
+    };
+    const saveHistory = (items: HistItem[]) => {
+      try { localStorage.setItem(HIST_KEY, JSON.stringify(items.slice(0, 100))); } catch {}
+    };
+
+    const renderHistory = () => {
+      const items = loadHistory();
+      if (!items.length) {
+        histList.innerHTML = `<p class="text-xs py-8 text-center" style="color: var(--muted);">—</p>`;
+        return;
+      }
+      histList.innerHTML = '';
+      items.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-right rounded-[10px] px-3 py-2 transition-colors';
+        btn.style.cssText = 'background: var(--bg); border: 1px solid var(--line);';
+        btn.innerHTML = `<div class="font-mono text-xs truncate" style="color:var(--muted)"></div><div class="font-mono text-sm font-bold truncate" style="color:var(--fg)"></div>`;
+        btn.children[0].textContent = item.expr;
+        btn.children[1].textContent = `= ${item.res}`;
+        btn.addEventListener('click', () => {
+          input.value = item.res;
+          justEvaluated = false;
+          updateLive();
+        });
+        histList.appendChild(btn);
+      });
+    };
+
+    const updateLive = () => {
+      const raw = input.value.trim();
+      if (!raw) {
+        liveOut.textContent = '';
+        liveOut.style.color = 'var(--muted)';
+        return;
+      }
+      const res = evaluateExpression(raw, isRadian, lastAns);
+      if (res && res.formatted !== raw) {
+        liveOut.textContent = `= ${res.formatted}`;
+        liveOut.style.color = 'var(--muted)';
+      } else {
+        liveOut.textContent = '';
+      }
+    };
+
+    const insertAtCursor = (tok: string) => {
+      const isOp = ['+', '−', '×', '÷', '^', '-', '*', '/', '%', '!', '^2', '^3', 'mod'].includes(tok);
+      if (justEvaluated) {
+        if (isOp) {
+          input.value = input.value + tok;
+          justEvaluated = false;
+          updateLive();
+          return;
+        }
+        input.value = tok;
+        justEvaluated = false;
+        updateLive();
+        return;
+      }
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? input.value.length;
+      input.value = input.value.slice(0, start) + tok + input.value.slice(end);
+      const nextPos = start + tok.length;
+      input.setSelectionRange(nextPos, nextPos);
+      updateLive();
+    };
+
+    const evaluateNow = () => {
+      const raw = input.value.trim();
+      if (!raw) return;
+      const fixed = autoCloseParens(raw);
+      const res = evaluateExpression(fixed, isRadian, lastAns);
+      if (!res) {
+        liveOut.textContent = 'Error';
+        liveOut.style.color = 'var(--danger)';
+        return;
+      }
+      lastAns = res.value;
+      const items = loadHistory();
+      items.unshift({ expr: fixed, res: res.formatted });
+      saveHistory(items);
+      renderHistory();
+      input.value = res.formatted;
+      liveOut.textContent = '';
+      justEvaluated = true;
+    };
+
+    const mapSciToken = (label: string): string => {
+      const map: Record<string, string> = {
+        sin: 'sin(', cos: 'cos(', tan: 'tan(',
+        'sin⁻¹': 'sin⁻¹(', 'cos⁻¹': 'cos⁻¹(', 'tan⁻¹': 'tan⁻¹(',
+        sinh: 'sinh(', cosh: 'cosh(', tanh: 'tanh(',
+        ln: 'ln(', log: 'log(', 'log₂': 'log2(',
+        '√': '√(', '∛': '∛(', '|x|': 'abs(', '1/x': '1/(',
+        'eˣ': 'e^(', '2ˣ': '2^(', '10ˣ': '10^(',
+        'x²': '^2', 'x³': '^3', 'xʸ': '^', 'x!': '!',
+        'π': 'π', e: 'e', ANS: 'ANS', mod: 'mod',
+      };
+      return map[label] ?? label;
+    };
+
+    root.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.key!;
+        if (k === '()') {
+          const val = input.value;
+          const open = (val.match(/\(/g) || []).length;
+          const close = (val.match(/\)/g) || []).length;
+          const last = val.slice(-1);
+          insertAtCursor(open > close && /[0-9)πe%!]/.test(last) ? ')' : '(');
+        } else {
+          insertAtCursor(k);
+        }
+      });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-sci-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const label = isSecond ? btn.dataset.secondary! : btn.dataset.primary!;
+        insertAtCursor(mapSciToken(label));
+      });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const a = btn.dataset.action!;
+        if (a === 'C') {
+          input.value = '';
+          liveOut.textContent = '';
+          justEvaluated = false;
+        } else if (a === 'DEL') {
+          const s = input.selectionStart ?? input.value.length;
+          const e = input.selectionEnd ?? input.value.length;
+          if (s !== e) {
+            input.value = input.value.slice(0, s) + input.value.slice(e);
+            input.setSelectionRange(s, s);
+          } else if (s > 0) {
+            input.value = input.value.slice(0, s - 1) + input.value.slice(s);
+            input.setSelectionRange(s - 1, s - 1);
+          }
+          justEvaluated = false;
+          updateLive();
+        } else if (a === 'SIGN') {
+          if (!input.value) insertAtCursor('−');
+          else if (input.value.startsWith('−')) input.value = input.value.slice(1);
+          else input.value = `−(${input.value})`;
+          updateLive();
+        } else if (a === '=') {
+          evaluateNow();
+        } else if (a === 'RAD_TOGGLE') {
+          isRadian = !isRadian;
+          root.querySelectorAll<HTMLElement>('[data-action="RAD_TOGGLE"]').forEach((el) => {
+            el.textContent = el.hasAttribute('data-rad-key') ? (isRadian ? 'Rad' : 'Deg') : (isRadian ? 'RAD' : 'DEG');
+          });
+          updateLive();
+        } else if (a === '2ND') {
+          isSecond = !isSecond;
+          btn.classList.toggle('key-op', isSecond);
+          btn.classList.toggle('key-special', !isSecond);
+          root.querySelectorAll<HTMLButtonElement>('[data-sci-btn]').forEach((sb) => {
+            sb.textContent = isSecond ? sb.dataset.secondary! : sb.dataset.primary!;
+          });
+        } else if (a === 'MC') {
+          memory = null;
+          if (memBadge) memBadge.hidden = true;
+        } else if (a === 'MR') {
+          if (memory !== null) insertAtCursor(formatNumber(memory));
+        } else if (a === 'M+' || a === 'M-') {
+          const ev = evaluateExpression(input.value || String(lastAns), isRadian, lastAns);
+          if (ev) {
+            memory = (memory ?? 0) + (a === 'M+' ? ev.value : -ev.value);
+            if (memBadge) memBadge.hidden = false;
+          }
+        } else if (a === 'COPY') {
+          const val = liveOut.textContent?.replace(/^=\s*/, '') || input.value || '0';
+          navigator.clipboard?.writeText(val);
+          if (copyBtn) {
+            copyBtn.textContent = copiedLabel;
+            setTimeout(() => { copyBtn.textContent = copyLabel; }, 1200);
+          }
+        }
+      });
+    });
+
+    input.addEventListener('input', () => {
+      justEvaluated = false;
+      updateLive();
+    });
+
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        evaluateNow();
+      } else if (ev.key === 'Escape') {
+        input.value = '';
+        liveOut.textContent = '';
+      }
+    });
+
+    histClear.addEventListener('click', () => {
+      saveHistory([]);
+      renderHistory();
+    });
+
+    renderHistory();
+  });
+</script>

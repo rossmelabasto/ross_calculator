@@ -1,0 +1,179 @@
+---
+import type { Lang } from '../data/calculators';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = lang === 'es'
+  ? {
+      height: 'Estatura', weight: 'Peso', age: 'Edad', sex: 'Sexo', male: 'Hombre', female: 'Mujer',
+      metric: 'Métrico (cm/kg)', imperial: 'Imperial (in/lb)', ideal: 'Peso saludable estimado',
+      bmr: 'Metabolismo basal (TMB)', sed: 'Sedentario', mod: 'Moderado', act: 'Activo',
+      cats: ['Bajo peso', 'Peso normal', 'Sobrepeso', 'Obesidad'],
+    }
+  : {
+      height: 'Height', weight: 'Weight', age: 'Age', sex: 'Sex', male: 'Male', female: 'Female',
+      metric: 'Metric (cm/kg)', imperial: 'Imperial (in/lb)', ideal: 'Estimated healthy weight',
+      bmr: 'Basal Metabolic Rate (BMR)', sed: 'Sedentary', mod: 'Moderate', act: 'Active',
+      cats: ['Underweight', 'Normal', 'Overweight', 'Obesity'],
+    };
+---
+
+<div class="surface p-5 space-y-5" data-bmi-root data-cats={JSON.stringify(t.cats)} data-ideal-label={t.ideal}>
+  <div class="flex flex-wrap gap-2">
+    <button type="button" data-unit-mode="metric" class="btn btn-accent text-xs font-mono">{t.metric}</button>
+    <button type="button" data-unit-mode="imperial" class="btn text-xs font-mono">{t.imperial}</button>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <label class="space-y-1.5 block">
+      <span class="text-xs font-mono" style="color: var(--muted);">{t.height} (<span data-h-unit>cm</span>)</span>
+      <input type="number" step="any" data-bmi-h value="175" class="brand-input text-xl font-bold" />
+    </label>
+    <label class="space-y-1.5 block">
+      <span class="text-xs font-mono" style="color: var(--muted);">{t.weight} (<span data-w-unit>kg</span>)</span>
+      <input type="number" step="any" data-bmi-w value="70" class="brand-input text-xl font-bold" />
+    </label>
+    <label class="space-y-1.5 block">
+      <span class="text-xs font-mono" style="color: var(--muted);">{t.age}</span>
+      <input type="number" data-bmi-age value="23" class="brand-input text-xl font-bold" />
+    </label>
+    <label class="space-y-1.5 block">
+      <span class="text-xs font-mono" style="color: var(--muted);">{t.sex}</span>
+      <select data-bmi-sex class="brand-input text-base">
+        <option value="male">{t.male}</option>
+        <option value="female">{t.female}</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="rounded-[13px] p-4 space-y-3" style="background: var(--bg); border: 1px solid var(--line);">
+      <div class="flex items-baseline justify-between gap-2">
+        <span data-bmi-val class="font-mono text-4xl font-bold" style="color: var(--success);">22.9</span>
+        <span data-bmi-cat class="rounded-full px-3 py-1 font-mono text-xs font-bold" style="background: var(--bg-2); color: var(--success);">—</span>
+      </div>
+      <div class="flex h-2 gap-0.5 rounded-full overflow-hidden">
+        <div style="flex: 1.85; background: var(--info);"></div>
+        <div style="flex: 2.5; background: var(--success);"></div>
+        <div style="flex: 2; background: var(--highlight);"></div>
+        <div style="flex: 2.5; background: var(--danger);"></div>
+      </div>
+      <p data-bmi-ideal class="font-mono text-xs" style="color: var(--muted);"></p>
+    </div>
+
+    <div class="rounded-[13px] p-4 space-y-2" style="background: var(--bg); border: 1px solid var(--line);">
+      <div class="text-xs font-mono" style="color: var(--muted);">{t.bmr}</div>
+      <div data-bmr-val class="font-mono text-3xl font-bold" style="color: var(--accent-text);">—</div>
+      <div class="grid grid-cols-3 gap-2 pt-2 text-xs font-mono">
+        <div><div style="color: var(--muted);">{t.sed}</div><div data-cal-sed class="font-bold">—</div></div>
+        <div><div style="color: var(--muted);">{t.mod}</div><div data-cal-mod class="font-bold">—</div></div>
+        <div><div style="color: var(--muted);">{t.act}</div><div data-cal-act class="font-bold">—</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const BMI_KEY = 'rc_web_bmi_profile';
+
+  document.querySelectorAll<HTMLElement>('[data-bmi-root]').forEach((root) => {
+    const cats: string[] = JSON.parse(root.dataset.cats || '[]');
+    const idealLabel = root.dataset.idealLabel || 'Healthy weight';
+    const hInp = root.querySelector<HTMLInputElement>('[data-bmi-h]')!;
+    const wInp = root.querySelector<HTMLInputElement>('[data-bmi-w]')!;
+    const ageInp = root.querySelector<HTMLInputElement>('[data-bmi-age]')!;
+    const sexSel = root.querySelector<HTMLSelectElement>('[data-bmi-sex]')!;
+    const hUnit = root.querySelector<HTMLElement>('[data-h-unit]')!;
+    const wUnit = root.querySelector<HTMLElement>('[data-w-unit]')!;
+    const bmiVal = root.querySelector<HTMLElement>('[data-bmi-val]')!;
+    const bmiCat = root.querySelector<HTMLElement>('[data-bmi-cat]')!;
+    const bmiIdeal = root.querySelector<HTMLElement>('[data-bmi-ideal]')!;
+    const bmrVal = root.querySelector<HTMLElement>('[data-bmr-val]')!;
+    const calSed = root.querySelector<HTMLElement>('[data-cal-sed]')!;
+    const calMod = root.querySelector<HTMLElement>('[data-cal-mod]')!;
+    const calAct = root.querySelector<HTMLElement>('[data-cal-act]')!;
+    const unitBtns = root.querySelectorAll<HTMLButtonElement>('[data-unit-mode]');
+
+    let isMetric = true;
+
+    // Restore persisted user measurements
+    try {
+      const saved = JSON.parse(localStorage.getItem(BMI_KEY) || 'null');
+      if (saved) {
+        if (saved.h) hInp.value = saved.h;
+        if (saved.w) wInp.value = saved.w;
+        if (saved.age) ageInp.value = saved.age;
+        if (saved.sex) sexSel.value = saved.sex;
+        if (typeof saved.isMetric === 'boolean') isMetric = saved.isMetric;
+      }
+    } catch {}
+
+    const syncUnitUI = () => {
+      hUnit.textContent = isMetric ? 'cm' : 'in';
+      wUnit.textContent = isMetric ? 'kg' : 'lb';
+      unitBtns.forEach((b) => {
+        const active = (b.dataset.unitMode === 'metric') === isMetric;
+        b.classList.toggle('btn-accent', active);
+      });
+    };
+
+    const compute = () => {
+      try {
+        localStorage.setItem(BMI_KEY, JSON.stringify({
+          h: hInp.value, w: wInp.value, age: ageInp.value, sex: sexSel.value, isMetric,
+        }));
+      } catch {}
+
+      const h = Number(hInp.value) || 0;
+      const w = Number(wInp.value) || 0;
+      const age = Number(ageInp.value) || 23;
+      const cm = isMetric ? h : h * 2.54;
+      const kg = isMetric ? w : w * 0.45359237;
+      const m = cm / 100;
+
+      if (m > 0.3 && kg > 1) {
+        const bmi = kg / (m * m);
+        bmiVal.textContent = bmi.toFixed(1);
+        const [label, color] =
+          bmi < 18.5 ? [cats[0], 'var(--info)']
+            : bmi < 25 ? [cats[1], 'var(--success)']
+              : bmi < 30 ? [cats[2], 'var(--highlight)']
+                : [cats[3], 'var(--danger)'];
+        bmiVal.style.color = color;
+        bmiCat.textContent = label;
+        bmiCat.style.color = color;
+
+        const minKg = 18.5 * m * m;
+        const maxKg = 24.9 * m * m;
+        const lo = isMetric ? minKg : minKg / 0.45359237;
+        const hi = isMetric ? maxKg : maxKg / 0.45359237;
+        bmiIdeal.textContent = `${idealLabel}: ${lo.toFixed(1)}–${hi.toFixed(1)} ${isMetric ? 'kg' : 'lb'}`;
+
+        const bmr = 10 * kg + 6.25 * cm - 5 * age + (sexSel.value === 'male' ? 5 : -161);
+        bmrVal.textContent = `${Math.round(bmr)} kcal/d`;
+        calSed.textContent = `${Math.round(bmr * 1.2)} kcal`;
+        calMod.textContent = `${Math.round(bmr * 1.55)} kcal`;
+        calAct.textContent = `${Math.round(bmr * 1.725)} kcal`;
+      } else {
+        bmiVal.textContent = '0.0';
+        bmiCat.textContent = '—';
+        bmiIdeal.textContent = '';
+        bmrVal.textContent = '—';
+      }
+    };
+
+    unitBtns.forEach((b) => {
+      b.addEventListener('click', () => {
+        isMetric = b.dataset.unitMode === 'metric';
+        syncUnitUI();
+        compute();
+      });
+    });
+
+    [hInp, wInp, ageInp, sexSel].forEach((el) => el.addEventListener('input', compute));
+    syncUnitUI();
+    compute();
+  });
+</script>

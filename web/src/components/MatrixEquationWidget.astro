@@ -1,0 +1,255 @@
+---
+import type { Lang } from '../data/calculators';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = lang === 'es'
+  ? {
+      matTab: 'Matrices', eqTab: 'Ecuaciones', matA: 'Matriz A', matB: 'Matriz B', res: 'Resultado',
+      singular: 'Matriz singular (det = 0, no tiene inversa)', noSol: 'Sin solución única (det = 0)',
+      linear: 'Lineal', quad: 'Cuadrática', sys2: 'Sistema 2×2', sys3: 'Sistema 3×3',
+    }
+  : {
+      matTab: 'Matrices', eqTab: 'Equations', matA: 'Matrix A', matB: 'Matrix B', res: 'Result',
+      singular: 'Singular matrix (det = 0, not invertible)', noSol: 'No unique solution (det = 0)',
+      linear: 'Linear', quad: 'Quadratic', sys2: '2×2 System', sys3: '3×3 System',
+    };
+---
+
+<div class="surface p-5 space-y-5" data-mat-root data-singular={t.singular} data-nosol={t.noSol}>
+  <div class="flex gap-2">
+    <button type="button" data-mtab="mat" class="btn btn-accent text-xs font-mono">{t.matTab}</button>
+    <button type="button" data-mtab="eq" class="btn text-xs font-mono">{t.eqTab}</button>
+  </div>
+
+  <!-- MATRICES PANEL -->
+  <div data-panel="mat" class="space-y-4">
+    <div class="flex flex-wrap items-center gap-2">
+      {[2, 3, 4].map((n) => (
+        <button type="button" data-msize={n} class={`btn text-xs font-mono ${n === 2 ? 'btn-accent' : ''}`}>{n}×{n}</button>
+      ))}
+      <span class="mx-1" style="color: var(--line);">|</span>
+      {['A+B', 'A−B', 'A×B', 'Det(A)', 'Aᵀ', 'A⁻¹', 'Tr(A)'].map((op) => (
+        <button type="button" data-mop={op} class={`btn text-xs font-mono ${op === 'A×B' ? 'btn-accent' : ''}`}>{op}</button>
+      ))}
+    </div>
+
+    <div class="rounded-[13px] p-4" style="background: var(--bg); border: 1px solid var(--line);">
+      <div class="font-mono text-xs mb-1.5" style="color: var(--muted);">{t.res}</div>
+      <pre data-mat-result class="font-mono text-base sm:text-lg font-bold whitespace-pre-wrap" style="color: var(--accent-text);"></pre>
+    </div>
+
+    <div class="grid gap-5 md:grid-cols-2">
+      <div class="space-y-2">
+        <div class="font-mono text-xs font-bold">{t.matA}</div>
+        <div data-grid-a class="grid gap-2"></div>
+      </div>
+      <div data-wrap-b class="space-y-2">
+        <div class="font-mono text-xs font-bold">{t.matB}</div>
+        <div data-grid-b class="grid gap-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EQUATIONS PANEL -->
+  <div data-panel="eq" hidden class="space-y-4">
+    <div class="flex flex-wrap gap-2">
+      <button type="button" data-eqtype="linear" class="btn text-xs font-mono">{t.linear}</button>
+      <button type="button" data-eqtype="quad" class="btn btn-accent text-xs font-mono">{t.quad}</button>
+      <button type="button" data-eqtype="sys2" class="btn text-xs font-mono">{t.sys2}</button>
+      <button type="button" data-eqtype="sys3" class="btn text-xs font-mono">{t.sys3}</button>
+    </div>
+
+    <div class="rounded-[13px] p-4" style="background: var(--bg); border: 1px solid var(--line);">
+      <div data-eq-formula class="font-mono text-xs mb-1" style="color: var(--muted);">ax² + bx + c = 0</div>
+      <pre data-eq-result class="font-mono text-lg font-bold whitespace-pre-wrap" style="color: var(--accent-text);"></pre>
+    </div>
+
+    <div data-eq-inputs class="space-y-2.5"></div>
+  </div>
+</div>
+
+<script>
+  import {
+    matAdd, matSub, matMul, matDet, matTranspose, matInverse, matTrace,
+    solveQuadratic, solveLinearSystem, fmtMatNum,
+  } from '../lib/engines';
+
+  document.querySelectorAll<HTMLElement>('[data-mat-root]').forEach((root) => {
+    const singularMsg = root.dataset.singular || 'Singular matrix';
+    const noSolMsg = root.dataset.nosol || 'No unique solution';
+    const panelMat = root.querySelector<HTMLElement>('[data-panel="mat"]')!;
+    const panelEq = root.querySelector<HTMLElement>('[data-panel="eq"]')!;
+    const gridA = root.querySelector<HTMLElement>('[data-grid-a]')!;
+    const gridB = root.querySelector<HTMLElement>('[data-grid-b]')!;
+    const wrapB = root.querySelector<HTMLElement>('[data-wrap-b]')!;
+    const matRes = root.querySelector<HTMLElement>('[data-mat-result]')!;
+    const eqFormula = root.querySelector<HTMLElement>('[data-eq-formula]')!;
+    const eqRes = root.querySelector<HTMLElement>('[data-eq-result]')!;
+    const eqInputs = root.querySelector<HTMLElement>('[data-eq-inputs]')!;
+
+    let size = 2;
+    let op = 'A×B';
+    const cellsA = [1, 2, 0, 0, 3, 4, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const cellsB = [2, 0, 0, 0, 1, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+    const readMat = (flat: number[]) =>
+      Array.from({ length: size }, (_, r) => Array.from({ length: size }, (_, c) => flat[r * 4 + c]));
+
+    const computeMatrix = () => {
+      const a = readMat(cellsA);
+      const b = readMat(cellsB);
+      wrapB.hidden = !['A+B', 'A−B', 'A×B'].includes(op);
+      const fmtM = (m: number[][]) => m.map((r) => `[ ${r.map(fmtMatNum).join('   ')} ]`).join('\n');
+      matRes.style.color = 'var(--accent-text)';
+      if (op === 'A+B') matRes.textContent = fmtM(matAdd(a, b));
+      else if (op === 'A−B') matRes.textContent = fmtM(matSub(a, b));
+      else if (op === 'A×B') matRes.textContent = fmtM(matMul(a, b));
+      else if (op === 'Aᵀ') matRes.textContent = fmtM(matTranspose(a));
+      else if (op === 'Det(A)') matRes.textContent = `det(A) = ${fmtMatNum(matDet(a))}`;
+      else if (op === 'Tr(A)') matRes.textContent = `tr(A) = ${fmtMatNum(matTrace(a))}`;
+      else if (op === 'A⁻¹') {
+        const inv = matInverse(a);
+        if (!inv) { matRes.textContent = singularMsg; matRes.style.color = 'var(--danger)'; }
+        else matRes.textContent = fmtM(inv);
+      }
+    };
+
+    const renderGrids = () => {
+      const build = (el: HTMLElement, flat: number[]) => {
+        el.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+        el.innerHTML = '';
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const idx = r * 4 + c;
+            const inp = document.createElement('input');
+            inp.type = 'number';
+            inp.step = 'any';
+            inp.value = String(flat[idx]);
+            inp.className = 'brand-input text-center text-sm';
+            inp.addEventListener('input', () => {
+              flat[idx] = Number(inp.value) || 0;
+              computeMatrix();
+            });
+            el.appendChild(inp);
+          }
+        }
+      };
+      build(gridA, cellsA);
+      build(gridB, cellsB);
+      computeMatrix();
+    };
+
+    // Equations state
+    let eqType = 'quad';
+    const eqState = { a: 1, b: -5, c: 6, sys: [2, 1, 0, 5, 1, -1, 0, 1, 1, 1, 1, 6] };
+
+    const computeEq = () => {
+      eqRes.style.color = 'var(--accent-text)';
+      if (eqType === 'linear') {
+        eqFormula.textContent = 'ax + b = 0';
+        const lines = solveQuadratic(0, eqState.a, eqState.b);
+        eqRes.textContent = lines.length ? lines.join('\n') : noSolMsg;
+      } else if (eqType === 'quad') {
+        eqFormula.textContent = 'ax² + bx + c = 0';
+        const lines = solveQuadratic(eqState.a, eqState.b, eqState.c);
+        eqRes.textContent = lines.length ? lines.join('\n') : noSolMsg;
+      } else {
+        const n = eqType === 'sys2' ? 2 : 3;
+        eqFormula.textContent = n === 2 ? 'a₁x + b₁y = c₁' : 'a₁x + b₁y + c₁z = d₁';
+        const mat = Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => eqState.sys[r * 4 + c]));
+        const rhs = Array.from({ length: n }, (_, r) => eqState.sys[r * 4 + 3]);
+        const sol = solveLinearSystem(mat, rhs);
+        if (!sol) {
+          eqRes.textContent = noSolMsg;
+          eqRes.style.color = 'var(--danger)';
+        } else {
+          const names = ['x', 'y', 'z'];
+          eqRes.textContent = sol.map((v, i) => `${names[i]} = ${fmtMatNum(v)}`).join('\n');
+        }
+      }
+    };
+
+    const renderEqInputs = () => {
+      eqInputs.innerHTML = '';
+      if (eqType === 'linear' || eqType === 'quad') {
+        const row = document.createElement('div');
+        row.className = 'grid gap-3 sm:grid-cols-3';
+        const keys: ('a' | 'b' | 'c')[] = eqType === 'linear' ? ['a', 'b'] : ['a', 'b', 'c'];
+        keys.forEach((k) => {
+          const wrap = document.createElement('label');
+          wrap.className = 'space-y-1 block';
+          wrap.innerHTML = `<span class="font-mono text-xs" style="color:var(--muted)">${k}</span>`;
+          const inp = document.createElement('input');
+          inp.type = 'number'; inp.step = 'any'; inp.value = String(eqState[k]);
+          inp.className = 'brand-input';
+          inp.addEventListener('input', () => { eqState[k] = Number(inp.value) || 0; computeEq(); });
+          wrap.appendChild(inp);
+          row.appendChild(wrap);
+        });
+        eqInputs.appendChild(row);
+      } else {
+        const n = eqType === 'sys2' ? 2 : 3;
+        const labels = n === 2 ? ['x', 'y', '='] : ['x', 'y', 'z', '='];
+        const colIdx = n === 2 ? [0, 1, 3] : [0, 1, 2, 3];
+        for (let r = 0; r < n; r++) {
+          const row = document.createElement('div');
+          row.className = 'grid gap-2';
+          row.style.gridTemplateColumns = `repeat(${labels.length}, minmax(0, 1fr))`;
+          colIdx.forEach((ci, pos) => {
+            const idx = r * 4 + ci;
+            const wrap = document.createElement('label');
+            wrap.className = 'space-y-1 block';
+            wrap.innerHTML = `<span class="font-mono text-xs" style="color:var(--muted)">${labels[pos]}${r + 1}</span>`;
+            const inp = document.createElement('input');
+            inp.type = 'number'; inp.step = 'any'; inp.value = String(eqState.sys[idx]);
+            inp.className = 'brand-input text-sm';
+            inp.addEventListener('input', () => { eqState.sys[idx] = Number(inp.value) || 0; computeEq(); });
+            wrap.appendChild(inp);
+            row.appendChild(wrap);
+          });
+          eqInputs.appendChild(row);
+        }
+      }
+      computeEq();
+    };
+
+    root.querySelectorAll<HTMLButtonElement>('[data-mtab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const isMat = b.dataset.mtab === 'mat';
+        panelMat.hidden = !isMat;
+        panelEq.hidden = isMat;
+        root.querySelectorAll<HTMLButtonElement>('[data-mtab]').forEach((x) => x.classList.toggle('btn-accent', x === b));
+      });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-msize]').forEach((b) => {
+      b.addEventListener('click', () => {
+        size = Number(b.dataset.msize);
+        root.querySelectorAll<HTMLButtonElement>('[data-msize]').forEach((x) => x.classList.toggle('btn-accent', x === b));
+        renderGrids();
+      });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-mop]').forEach((b) => {
+      b.addEventListener('click', () => {
+        op = b.dataset.mop!;
+        root.querySelectorAll<HTMLButtonElement>('[data-mop]').forEach((x) => x.classList.toggle('btn-accent', x === b));
+        computeMatrix();
+      });
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-eqtype]').forEach((b) => {
+      b.addEventListener('click', () => {
+        eqType = b.dataset.eqtype!;
+        root.querySelectorAll<HTMLButtonElement>('[data-eqtype]').forEach((x) => x.classList.toggle('btn-accent', x === b));
+        renderEqInputs();
+      });
+    });
+
+    renderGrids();
+    renderEqInputs();
+  });
+</script>
