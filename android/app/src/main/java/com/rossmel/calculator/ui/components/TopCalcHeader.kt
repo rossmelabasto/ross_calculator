@@ -39,7 +39,7 @@ fun TopCalcHeader(
 ) {
     val colors = LocalRossColors.current
     val strings = LocalStrings.current
-    val (first, accentWord) = strings.modeTitles[mode] ?: ("Rossmel's" to "Calculator")
+    val (first, accentWord) = strings.modeTitles[mode] ?: ("ross_" to "calculator")
 
     Row(
         modifier = modifier
