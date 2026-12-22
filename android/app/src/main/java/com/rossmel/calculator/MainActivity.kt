@@ -159,7 +159,7 @@ private fun RossCalculatorApp(mainVm: MainViewModel) {
     fun copyToClipboard(text: String) {
         if (text.isBlank()) return
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("Rossmel's Calculator", text))
+        cm.setPrimaryClip(ClipData.newPlainText("ross_calculator", text))
         Toast.makeText(context, strings.copied, Toast.LENGTH_SHORT).show()
     }
 

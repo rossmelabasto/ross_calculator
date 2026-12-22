@@ -1,9 +1,9 @@
-# ross_calculator — Rossmel's Calculator
+# ross_calculator
 
-Monorepo de **Rossmel's Calculator** (`v2.1.0`): suite completa de **11 calculadoras** disponible como **app Android nativa** y **web estática bilingüe (ES/EN)** con la identidad visual `ross_brand` (oscuro OLED `#000000` + `#afff00` y claro `#f3f3f3` + `#8002fe`).
+Monorepo de **ross_calculator** (`v2.2.0`): suite completa de **11 calculadoras** disponible como **app Android nativa** y **web estática bilingüe (ES/EN)** con la identidad visual `ross_brand` (oscuro OLED `#000000` + `#afff00` y claro `#f3f3f3` + `#8002fe`).
 
 - **Web en vivo:** https://calc.rossmel.com/
-- **Descarga Android (APK v2.1.0, 2.5 MB):** https://github.com/rossmelabasto/ross_calculator/releases/latest/download/ross_calculator.apk
+- **Descarga Android (APK v2.2.0, 2.5 MB):** https://github.com/rossmelabasto/ross_calculator/releases/latest/download/ross_calculator.apk
 - **Portafolio:** https://rossmel.com
 
 ## Estructura del monorepo

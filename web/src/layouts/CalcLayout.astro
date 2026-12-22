@@ -28,7 +28,7 @@ const jsonLd = [
   {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
-    name: `${headWord} ${accentWord} — Rossmel's Calculator`,
+    name: `${headWord} ${accentWord} — ross_calculator`,
     url: canonical,
     applicationCategory: 'UtilitiesApplication',
     operatingSystem: 'Web, Android',
@@ -45,7 +45,7 @@ const jsonLd = [
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: "Rossmel's Calculator", item: lang === 'es' ? siteBase.href : new URL('/en/', siteBase).href },
+      { '@type': 'ListItem', position: 1, name: "ross_calculator", item: lang === 'es' ? siteBase.href : new URL('/en/', siteBase).href },
       { '@type': 'ListItem', position: 2, name: `${headWord} ${accentWord}`, item: canonical },
     ],
   },
@@ -59,9 +59,9 @@ const ui = lang === 'es'
       allModes: 'Modos',
       tipsTitle: 'Atajos y detalles',
       androidBadge: 'APP ANDROID NATIVA · 2.5 MB',
-      androidTitle: "Lleva Rossmel's Calculator en tu teléfono",
+      androidTitle: "Lleva ross_calculator en tu teléfono",
       androidDesc: 'Las mismas 11 calculadoras en Kotlin + Jetpack Compose, 100% offline, tema OLED puro, historial con exportación PDF y cero anuncios.',
-      androidCta: 'Descargar APK (v2.1.0)',
+      androidCta: 'Descargar APK (v2.2.0)',
       androidRepo: 'Ver en GitHub',
       portfolioCta: 'Hecho por Rossmel Abasto',
       moreTools: 'Más herramientas en tools.rossmel.com',
@@ -74,9 +74,9 @@ const ui = lang === 'es'
       allModes: 'Modes',
       tipsTitle: 'Shortcuts & notes',
       androidBadge: 'NATIVE ANDROID APP · 2.5 MB',
-      androidTitle: "Get Rossmel's Calculator on Android",
+      androidTitle: "Get ross_calculator on Android",
       androidDesc: 'All 11 calculators built natively in Kotlin + Jetpack Compose, 100% offline, OLED dark & light themes, PDF history export, zero ads.',
-      androidCta: 'Download APK (v2.1.0)',
+      androidCta: 'Download APK (v2.2.0)',
       androidRepo: 'View on GitHub',
       portfolioCta: 'Built by Rossmel Abasto',
       moreTools: 'More tools at tools.rossmel.com',
@@ -101,7 +101,7 @@ const ui = lang === 'es'
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={lang === 'es' ? 'es_ES' : 'en_US'} />
-    <meta property="og:site_name" content="Rossmel's Calculator" />
+    <meta property="og:site_name" content="ross_calculator" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
@@ -109,6 +109,8 @@ const ui = lang === 'es'
     <link rel="stylesheet" href={`${BRAND}/fuentes.css`} />
     <link rel="stylesheet" href={`${BRAND}/marca.css`} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#f3f3f3" media="(prefers-color-scheme: light)" />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
@@ -136,7 +138,7 @@ const ui = lang === 'es'
     <header style="border-bottom: 1px solid var(--line);">
       <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
         <a href={lang === 'es' ? '/' : '/en/'} class="flex min-w-0 items-center gap-2.5 font-display text-lg font-bold">
-          <img src="/favicon.svg" alt="R'C" width="28" height="28" class="rounded-md shrink-0" />
+          <img src="/favicon.svg" alt="" width="28" height="28" class="rounded-md shrink-0" />
           <span class="truncate">
             Rossmel's <span style="color: var(--accent-text);">Calculator</span>
           </span>
@@ -234,7 +236,7 @@ const ui = lang === 'es'
     <footer class="mt-8" style="border-top: 1px solid var(--line);">
       <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm" style="color: var(--muted);">
         <p class="font-mono text-xs">
-          Rossmel's Calculator v2.1.0
+          ross_calculator v2.2.0
         </p>
         <p class="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
           <a href="https://rossmel.com" class="brand-link" target="_blank" rel="noopener noreferrer">{ui.portfolioCta}</a>
