@@ -43,13 +43,9 @@ const quickCodes = ['USD', 'BOB', 'EUR', 'ARS', 'BRL', 'PEN', 'CLP', 'MXN'];
 </div>
 
 <script>
+  import { BUILT_IN, isFresh, offlineRates, parseCache, type Rates } from '../lib/rates';
+
   const CACHE_KEY = 'rc_web_currency_cache';
-  const TTL_MS = 24 * 60 * 60 * 1000;
-  const FALLBACK: Record<string, number> = {
-    USD: 1, BOB: 12.082225, EUR: 0.926923, GBP: 0.77397, ARS: 1629.1393,
-    BRL: 5.743835, CLP: 1035.031, PEN: 3.476069, COP: 3520.4475, MXN: 19.84738,
-    CAD: 1.4, JPY: 161.4, CNY: 7.25, CHF: 0.88,
-  };
 
   document.querySelectorAll<HTMLElement>('[data-currency-root]').forEach((root) => {
     const fromSel = root.querySelector<HTMLSelectElement>('[data-cur-from]')!;
@@ -62,7 +58,10 @@ const quickCodes = ['USD', 'BOB', 'EUR', 'ARS', 'BRL', 'PEN', 'CLP', 'MXN'];
     const swapBtn = root.querySelector<HTMLButtonElement>('[data-cur-swap]')!;
     const updatedPrefix = root.dataset.updatedLabel || 'Updated';
 
-    let rates: Record<string, number> = { ...FALLBACK };
+    let rates: Rates = BUILT_IN.rates;
+    const readCache = () => {
+      try { return parseCache(localStorage.getItem(CACHE_KEY)); } catch { return null; }
+    };
 
     const fmt = (v: number) => (v >= 1 || v === 0 ? Number(v.toFixed(4)).toString() : Number(v.toPrecision(6)).toString());
 
@@ -88,30 +87,27 @@ const quickCodes = ['USD', 'BOB', 'EUR', 'ARS', 'BRL', 'PEN', 'CLP', 'MXN'];
     };
 
     const loadRates = async (force = false) => {
-      if (!force) {
-        try {
-          const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-          if (cached && Date.now() - cached.ts < TTL_MS && cached.rates) {
-            rates = cached.rates;
-            updatedLine.textContent = `${updatedPrefix}: ${cached.label}`;
-            populate(fromSel.value || 'USD', toSel.value || 'BOB');
-            return;
-          }
-        } catch {}
+      const cached = readCache();
+      if (!force && isFresh(cached, Date.now())) {
+        rates = cached.rates;
+        updatedLine.textContent = `${updatedPrefix}: ${cached.label}`;
+        populate(fromSel.value || 'USD', toSel.value || 'BOB');
+        return;
       }
       try {
         const resp = await fetch('https://open.er-api.com/v6/latest/USD');
         if (!resp.ok) throw new Error();
         const data = await resp.json();
-        if (data.result === 'success' && data.rates) {
-          rates = data.rates;
-          const label = String(data.time_last_update_utc || 'Today').slice(0, 16);
-          updatedLine.textContent = `${updatedPrefix}: ${label}`;
-          try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), label, rates })); } catch {}
-          populate(fromSel.value || 'USD', toSel.value || 'BOB');
-        }
+        if (data.result !== 'success' || !data.rates) throw new Error();
+        rates = data.rates;
+        const label = String(data.time_last_update_utc || 'Today').slice(0, 16);
+        updatedLine.textContent = `${updatedPrefix}: ${label}`;
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), label, rates })); } catch {}
+        populate(fromSel.value || 'USD', toSel.value || 'BOB');
       } catch {
-        updatedLine.textContent = `${updatedPrefix}: Offline`;
+        const last = offlineRates(cached);
+        rates = last.rates;
+        updatedLine.textContent = `${updatedPrefix}: ${last.label} (offline)`;
         populate(fromSel.value || 'USD', toSel.value || 'BOB');
       }
     };
