@@ -49,3 +49,7 @@ npm run build   # genera dist/ (23 páginas estáticas + sitemap-index.xml)
 
 ## Actualizaciones in-app (Android)
 La app consulta `https://calc.rossmel.com/app/version.json` (con fallback a GitHub Releases `rossmelabasto/ross_calculator`) y descarga e instala el APK nuevo desde la propia aplicación.
+
+## Licencia
+
+[MIT](LICENSE)
